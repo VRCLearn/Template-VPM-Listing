@@ -49,16 +49,29 @@ jobs:
                   set -euo pipefail
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       release="$RUNNER_TEMP/demo-release.json"
-                      if gh api "repos/$GITHUB_REPOSITORY/releases/tags/1.0.0" > "$release" 2> "$RUNNER_TEMP/demo-release-error.log"; then
-                          jq -e '.draft == false and .prerelease == false and (.assets | length == 10) and all(.assets[]; .state == "uploaded")' "$release" > /dev/null
-                      elif grep -Fq '(HTTP 404)' "$RUNNER_TEMP/demo-release-error.log"; then
-                          echo 'The demo release is not published yet. Keeping the current Pages site.'
+                      release_error="$RUNNER_TEMP/demo-release-error.log"
+                      inventories=()
+                      for version in 1.0.0 1.1.0; do
+                          if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$version" > "$release" 2> "$release_error"; then
+                              if grep -Fq '(HTTP 404)' "$release_error"; then continue; fi
+                              cat "$release_error" >&2
+                              exit 1
+                          fi
+                          if jq -e '.draft == true or .prerelease == true' "$release" > /dev/null; then
+                              continue
+                          fi
+                          inventory=$(jq -ec --arg version "$version" '
+                              select(.tag_name == $version and .draft == false and .prerelease == false
+                                  and (.assets | length == 10) and all(.assets[]; .state == "uploaded"))
+                              | [.assets[] | {version: $version, url: .browser_download_url, digest}]
+                          ' "$release")
+                          inventories+=("$inventory")
+                      done
+                      if (( ${#inventories[@]} == 0 )); then
+                          echo 'No demo releases are published. Keeping the current Pages site.'
                           exit 0
-                      else
-                          cat "$RUNNER_TEMP/demo-release-error.log" >&2
-                          exit 1
                       fi
-                      echo "demo-assets=$(jq -c '[.assets[] | {url: .browser_download_url, digest}]' "$release")" >> "$GITHUB_OUTPUT"
+                      echo "demo-assets=$(printf '%s\n' "${inventories[@]}" | jq -cs add)" >> "$GITHUB_OUTPUT"
                   fi
                   echo 'ready=true' >> "$GITHUB_OUTPUT"
 
@@ -102,7 +115,10 @@ jobs:
                   manifest_dir="$RUNNER_TEMP/vpm-manifests"
                   mkdir -p "$source_dir/Website" "$output_dir" "$manifest_dir"
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
-                      python -B tools/build_demo_release.py config --output "$source_dir/source.json"
+                      versions=$(jq -er 'map(.version) | unique[]' <<< "$DEMO_ASSETS")
+                      version_args=()
+                      while IFS= read -r version; do version_args+=(--version "$version"); done <<< "$versions"
+                      python -B tools/build_demo_release.py config --output "$source_dir/source.json" "${version_args[@]}"
                   else
                       cp source.json "$source_dir/source.json"
                   fi
@@ -124,14 +140,16 @@ jobs:
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       jq -e --slurpfile source "$source_dir/source.json" --argjson assets "$DEMO_ASSETS" '
                           .packages as $packages
+                          | ($assets | map(.version) | unique) as $releaseVersions
                           | ($packages | keys) == ($source[0].packages | map(.id) | sort)
                             and all($source[0].packages[]; . as $entry
                                 | $packages[$entry.id].versions as $versions
-                                | ($versions | keys) == ["1.0.0"]
-                                  and ($versions["1.0.0"] as $version
-                                       | $version.url == $entry.releases[0]
-                                         and any($assets[]; .url == $version.url
-                                                   and .digest == ("sha256:" + $version.zipSHA256))))
+                                | ($versions | keys) == $releaseVersions
+                                  and all($versions | to_entries[]; . as $version
+                                      | ($entry.releases | index($version.value.url)) != null
+                                        and any($assets[]; .version == $version.key
+                                            and .url == $version.value.url
+                                            and .digest == ("sha256:" + $version.value.zipSHA256))))
                       ' "$output_dir/index.json" > /dev/null
                   fi
             - name: Generate and bundle the Material listing

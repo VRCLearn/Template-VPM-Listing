@@ -6,6 +6,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import tarfile
 import tempfile
 from urllib.parse import urljoin, urlsplit
@@ -15,7 +16,8 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_URL = "https://github.com/VRCLearn/Template-VPM-Listing"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+STABLE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 CHECKSUMS = "SHA256SUMS.txt"
 MANIFEST = "package.json"
 SDK_RANGE = ">=3.10.4 <4.0.0"
@@ -30,20 +32,31 @@ def encode_json(value):
     return (json.dumps(value, indent=4) + "\n").encode("utf-8")
 
 
+def package_url(package_id, version):
+    return f"{REPOSITORY_URL}/releases/download/{version}/{package_id}-{version}.zip"
+
+
 def manifests():
+    localized_descriptions = json.loads((ROOT / "examples/demo-package-localizations.json").read_bytes())
     for kind, title, projects, sdk in EXAMPLES:
         name = f"com.vrclearn.template-vpm-listing.{kind}-example"
+        display_name = f"VRCLearn {title} Example"
+        description = f"An empty VPM example for {projects}. Contains only package metadata."
         folder = f"Assets/VRCLearn/VPMListingExamples/{title}"
         guid = uuid5(NAMESPACE_URL, f"{REPOSITORY_URL}#{folder}").hex
         manifest = {
             "name": name,
-            "displayName": f"VRCLearn {title} Example",
+            "displayName": display_name,
             "version": VERSION,
             "unity": "2022.3",
-            "description": f"An empty VPM example for {projects}. Contains only package metadata.",
+            "description": description,
+            "localizations": {
+                locale: {"displayName": display_name, "description": localized_description}
+                for locale, localized_description in {"en-US": description, **localized_descriptions[kind]}.items()
+            },
             "author": {"name": "VRCLearn", "email": "vpm@vrclearn.com", "url": "https://github.com/VRCLearn"},
             "license": "AGPL-3.0-only",
-            "url": f"{REPOSITORY_URL}/releases/download/{VERSION}/{name}-{VERSION}.zip",
+            "url": package_url(name, VERSION),
             "legacyFolders": {folder: guid},
         }
         if sdk:
@@ -167,10 +180,12 @@ def demo_config():
     return config
 
 
-def write_config(output):
+def write_config(output, versions=(VERSION,)):
+    if not versions or any(not STABLE_VERSION.fullmatch(version) for version in versions):
+        raise ValueError("Demo release versions must use stable, bare SemVer tags")
     config = demo_config()
     config["packages"] = [
-        {"id": manifest["name"], "releases": [manifest["url"]]}
+        {"id": manifest["name"], "releases": [package_url(manifest["name"], version) for version in versions]}
         for manifest in manifests()
     ]
     output.write_bytes(encode_json(config))
@@ -202,7 +217,9 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("build").add_argument("--output", type=Path, required=True)
     commands.add_parser("verify").add_argument("--assets", type=Path, required=True)
-    commands.add_parser("config").add_argument("--output", type=Path, required=True)
+    config = commands.add_parser("config")
+    config.add_argument("--output", type=Path, required=True)
+    config.add_argument("--version", dest="versions", action="append", help="published demo version to include")
     preview = commands.add_parser("preview-index")
     preview.add_argument("--assets", type=Path, required=True)
     preview.add_argument("--output", type=Path, required=True)
@@ -214,7 +231,7 @@ def main():
         elif args.command == "verify":
             verify(args.assets)
         elif args.command == "config":
-            write_config(args.output)
+            write_config(args.output, args.versions or (VERSION,))
         else:
             preview_index(args.assets, args.output, args.base_url)
     except (OSError, ValueError, BadZipFile, tarfile.TarError) as error:

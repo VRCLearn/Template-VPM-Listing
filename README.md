@@ -51,7 +51,9 @@ Open `http://127.0.0.1:8000/`. To preview a redesign of an existing listing, use
 
 ## Template example release
 
-The official template repository's `1.0.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The official VPM generator reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
+The template repository's `1.1.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The official VPM generator reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
+
+The listing includes each published demo version. The `1.1.0` demo uses the original English package names for all three interface locales and localized descriptions for Simplified Chinese and Japanese. The listing title and description use the values configured in `source.json`.
 
 Run **Build and publish VPM demo release** manually to preview the same ten files as a workflow artifact. To try the three downloadable examples locally, run the following commands in a fresh `dist` directory.
 

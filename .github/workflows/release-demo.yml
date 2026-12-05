@@ -3,7 +3,7 @@ name: Build and publish VPM demo release
 on:
     workflow_dispatch:
     push:
-        tags: ['1.0.0']
+        tags: ['1.1.0']
 
 permissions:
     contents: read
@@ -13,7 +13,7 @@ concurrency:
     cancel-in-progress: false
 
 env:
-    RELEASE_TAG: '1.0.0'
+    RELEASE_TAG: '1.1.0'
 
 jobs:
     package:
