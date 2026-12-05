@@ -13,7 +13,7 @@ A Material 3 template for publishing a VRChat Package Manager repository. The ex
 
 The build uses the official VPM listing generator to produce `index.json` and bundles a Material 3 site from that index. The VPM index retains all available versions. The site displays the latest version in VPM version order, along with its ZIP download. Its **Add to VCC/ALCOMD** action opens the VPM repository link, and the repository URL can also be copied for manual setup.
 
-The default branch builds on push. Release changes in the listing repository also refresh the site. For releases in other repositories, run **Build VPM listing** again from the listing repository's Actions tab.
+The default branch builds on push. Release changes in the listing repository also refresh the site. For releases in other repositories, run **Build VPM listing** from the listing repository's Actions tab or set the listing repository's Actions variable `VPM_SCHEDULED_REFRESH` to `true` for a daily refresh.
 
 The build uses the vendored ALCOMD DesktopList and locked Material Web dependencies from the [ALCOMD Extension Listing template](https://github.com/ALCOMD/Template-Extension-Listing). It serves its styles, JavaScript, and license notices locally. The interface supports system, light, and dark appearances and English, Simplified Chinese, and Japanese.
 
@@ -45,6 +45,15 @@ node tools/build-material.mjs dist/demo-site
 mv dist/demo-assets dist/demo-site/releases
 python -m http.server 8000 --bind 127.0.0.1 --directory dist/demo-site
 ```
+
+## Publish a VPM package from your repository
+
+Copy [the caller workflow](examples/release-package.yml) into your package repository under `.github/workflows/release-package.yml`. Replace `@main` in its reusable workflow reference with the template commit you reviewed. The example calls the package repository's own `.github/scripts/build_package.py` using the VRCLearn package builder arguments. Adapt the build step if your package uses a Unity export workflow or a different entry point.
+
+1. Set the stable version in the Unity `package.json`. The build produces a VPM ZIP, a UnityPackage, a standalone `package.json`, and `SHA256SUMS.txt` covering all three files. The standalone manifest must be byte-identical to the ZIP's root manifest and carry the expected GitHub Release download URL.
+2. Run **Build and publish a VPM package** manually with the version to build and verify an Actions artifact.
+3. Push a matching bare version tag, such as `1.0.0`, to create the GitHub Release after verification.
+4. Add the package repository to the listing's `source.json`. Set `refresh-listing: true` in the caller when that same repository hosts the listing and already has `build-listing.yml` on its default branch. Separate listing repositories can use daily refresh.
 
 ## Licensing
 

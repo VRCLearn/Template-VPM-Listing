@@ -1,0 +1,66 @@
+name: Build and publish a VPM package
+
+on:
+    push:
+        tags: ['[0-9]+.[0-9]+.[0-9]+']
+    workflow_dispatch:
+        inputs:
+            version:
+                description: Stable version in package.json, such as 1.0.0
+                type: string
+                required: true
+
+permissions:
+    contents: read
+
+jobs:
+    package:
+        if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'tag' && github.event.created)
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        env:
+            RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+        steps:
+            - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v5.3.0
+              with:
+                  python-version: '3.11'
+            - name: Build the package attachments
+              id: package
+              run: |
+                  set -euo pipefail
+                  [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+                  package_id=$(jq -er --arg version "$RELEASE_VERSION" '
+                      select(.version == $version)
+                      | .name
+                      | select(type == "string" and test("^[a-z0-9][a-z0-9._-]*$"))
+                  ' package.json)
+                  stem="$package_id-$RELEASE_VERSION"
+                  url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_VERSION/$stem.zip"
+                  python -B .github/scripts/build_package.py --output dist/release \
+                      --download-url "$url" --repository "$GITHUB_REPOSITORY" --revision "$GITHUB_SHA"
+                  cd dist/release
+                  sha256sum -- "$stem.zip" "$stem.unitypackage" package.json > SHA256SUMS.txt
+                  printf 'stem=%s\n' "$stem" >> "$GITHUB_OUTPUT"
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: vpm-release-assets
+                  path: |
+                      dist/release/${{ steps.package.outputs.stem }}.zip
+                      dist/release/${{ steps.package.outputs.stem }}.unitypackage
+                      dist/release/package.json
+                      dist/release/SHA256SUMS.txt
+                  if-no-files-found: error
+                  overwrite: true
+
+    release:
+        needs: package
+        permissions:
+            contents: write
+            actions: write
+        uses: VRCLearn/Template-VPM-Listing/.github/workflows/publish-vpm-package.yml@main
+        with:
+            version: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+            refresh-listing: false

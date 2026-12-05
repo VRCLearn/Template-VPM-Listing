@@ -1,0 +1,280 @@
+name: Publish a VPM package
+
+on:
+    workflow_call:
+        inputs:
+            version:
+                description: Stable package version in the form X.Y.Z
+                required: true
+                type: string
+            artifact-name:
+                description: Name of the release-assets artifact built in this run
+                type: string
+                default: vpm-release-assets
+            refresh-listing:
+                description: Run build-listing.yml in this repository after release
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+jobs:
+    validate:
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag' && github.event.created)
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        outputs:
+            package-id: ${{ steps.assets.outputs.package-id }}
+            inventory: ${{ steps.assets.outputs.inventory }}
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: ${{ inputs.artifact-name }}
+                  path: release-assets
+            - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v5.3.0
+              with:
+                  python-version: '3.11'
+            - name: Verify the package release assets
+              id: assets
+              env:
+                  VERSION: ${{ inputs.version }}
+              run: |
+                  python -B - <<'PY'
+                  import gzip
+                  import hashlib
+                  import json
+                  import os
+                  import re
+                  import tarfile
+                  from pathlib import Path
+                  from zipfile import ZipFile
+
+
+                  def unique_keys(pairs):
+                      result = {}
+                      for key, value in pairs:
+                          if key in result:
+                              raise ValueError(f"Duplicate manifest key: {key}")
+                          result[key] = value
+                      return result
+
+
+                  def verify_unitypackage(path):
+                      with path.open("rb") as stream:
+                          header = stream.read(10)
+                          if len(header) != 10 or header[:3] != b"\x1f\x8b\x08" or not header[3] & 8:
+                              raise ValueError("The UnityPackage must have a gzip filename of archtemp.tar.")
+                          if header[3] & 4:
+                              stream.seek(int.from_bytes(stream.read(2), "little"), 1)
+                          if stream.read(13) != b"archtemp.tar\x00":
+                              raise ValueError("The UnityPackage must have a gzip filename of archtemp.tar.")
+                      seen, records = set(), {}
+                      with gzip.open(path, "rb") as stream, tarfile.open(fileobj=stream, mode="r|") as archive:
+                          for entry in archive:
+                              parts = entry.name.split("/")
+                              if entry.name in seen or not re.fullmatch(r"[0-9a-f]{32}", parts[0]):
+                                  raise ValueError(f"Invalid or duplicate UnityPackage record: {entry.name}")
+                              seen.add(entry.name)
+                              if len(parts) == 1 and entry.isdir():
+                                  continue
+                              if len(parts) != 2 or parts[1] not in {"asset", "asset.meta", "pathname", "preview.png"} or not entry.isfile():
+                                  raise ValueError(f"Invalid UnityPackage entry: {entry.name}")
+                              records.setdefault(parts[0], set()).add(parts[1])
+                          while stream.read(1024 * 1024):
+                              pass
+                      if not records or any(not {"asset.meta", "pathname"} <= files for files in records.values()):
+                          raise ValueError("Each UnityPackage record must include pathname and asset.meta.")
+
+
+                  version = os.environ["VERSION"]
+                  if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
+                      raise ValueError("Expected a stable version in the form X.Y.Z.")
+                  if os.environ["GITHUB_EVENT_NAME"] == "push" and os.environ["GITHUB_REF"] != f"refs/tags/{version}":
+                      raise ValueError("The release version must match the pushed tag.")
+
+                  directory = Path("release-assets")
+                  manifest_path = directory / "package.json"
+                  if not manifest_path.is_file() or manifest_path.is_symlink():
+                      raise ValueError("Expected a standalone package.json.")
+                  raw_manifest = manifest_path.read_bytes()
+                  manifest = json.loads(raw_manifest.decode("utf-8"), object_pairs_hook=unique_keys)
+                  if not isinstance(manifest, dict) or manifest.get("version") != version:
+                      raise ValueError("The version in package.json must match the requested version.")
+                  package_id = manifest.get("name")
+                  if not isinstance(package_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", package_id):
+                      raise ValueError("Expected a valid package name in package.json.")
+                  stem = f"{package_id}-{version}"
+                  repo = os.environ["GITHUB_REPOSITORY"]
+                  if manifest.get("url") != f"https://github.com/{repo}/releases/download/{version}/{stem}.zip":
+                      raise ValueError("The manifest URL must point to the ZIP in this repository's release.")
+
+                  names = [f"{stem}.zip", f"{stem}.unitypackage", "package.json", "SHA256SUMS.txt"]
+                  files = {path.name: path for path in directory.iterdir()}
+                  if set(files) != set(names) or any(not path.is_file() or path.is_symlink() for path in files.values()):
+                      raise ValueError("Expected exactly the ZIP, UnityPackage, package.json, and SHA256SUMS.txt.")
+                  inventory = []
+                  for name in names:
+                      with files[name].open("rb") as stream:
+                          digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                      inventory.append({"name": name, "digest": f"sha256:{digest}", "size": files[name].stat().st_size})
+                  checksums = [f"{entry['digest'][7:]}  {entry['name']}" for entry in inventory[:-1]]
+                  if sorted(files["SHA256SUMS.txt"].read_text(encoding="ascii").splitlines()) != sorted(checksums):
+                      raise ValueError("SHA256SUMS.txt must match all three package attachments.")
+                  with ZipFile(files[names[0]]) as package:
+                      paths = package.namelist()
+                      if len(paths) != len(set(paths)) or "package.json" not in paths or package.read("package.json") != raw_manifest:
+                          raise ValueError("The ZIP must contain the matching root package.json and no duplicate entries.")
+                      if package.testzip() is not None:
+                          raise ValueError("The VPM ZIP contains corrupt data.")
+                  verify_unitypackage(files[names[1]])
+
+                  with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                      print(f"package-id={package_id}", file=output)
+                      print(f"inventory={json.dumps(inventory, separators=(',', ':'))}", file=output)
+                  print(f"Verified {package_id} {version} and its four release assets.")
+                  PY
+
+    publish:
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+        needs: validate
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        concurrency:
+            group: publish-vpm-package-${{ github.ref }}
+            cancel-in-progress: false
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: ${{ inputs.artifact-name }}
+                  path: release-assets
+            - name: Publish the verified package release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  VERSION: ${{ inputs.version }}
+                  PACKAGE_ID: ${{ needs.validate.outputs.package-id }}
+                  INVENTORY: ${{ needs.validate.outputs.inventory }}
+              run: |
+                  set -euo pipefail
+
+                  verify_tag() {
+                      local target ref type sha
+                      target=$(gh api "repos/$GH_REPO/git/ref/tags/$VERSION")
+                      ref=$(jq -er '.object.sha' <<< "$target")
+                      type=$(jq -er '.object.type' <<< "$target")
+                      sha=$ref
+                      if [[ "$type" == tag ]]; then
+                          target=$(gh api "repos/$GH_REPO/git/tags/$ref")
+                          type=$(jq -er '.object.type' <<< "$target")
+                          sha=$(jq -er '.object.sha' <<< "$target")
+                      fi
+                      if [[ "$type" != commit || ( "$GITHUB_SHA" != "$ref" && "$GITHUB_SHA" != "$sha" ) ]]; then
+                          echo 'The remote version tag does not point to this workflow revision.' >&2
+                          return 1
+                      fi
+                      printf '%s\n' "$sha"
+                  }
+
+                  find_release() {
+                      local releases
+                      releases=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp)
+                      jq -c --arg tag "$VERSION" '
+                          [.[][] | select(.tag_name == $tag)]
+                          | if length > 1 then error("Multiple releases use this tag") else .[0] end
+                      ' <<< "$releases"
+                  }
+
+                  missing_assets() {
+                      jq -r --arg tag "$VERSION" --argjson expected "$INVENTORY" '
+                          if .tag_name != $tag or .prerelease then error("Unexpected release tag or prerelease") else . end
+                          | .assets as $existing
+                          | if ($existing | length) != ([$existing[].name] | unique | length)
+                               or any($existing[]; . as $asset | $asset.state != "uploaded"
+                                   or all($expected[]; .name != $asset.name or .digest != $asset.digest or .size != $asset.size))
+                            then error("Existing release asset differs from the verified build") else . end
+                          | $expected[] | .name as $name | select(all($existing[]; .name != $name)) | .name
+                      ' <<< "$1"
+                  }
+
+                  verified_names=$(jq -r '.[].name' <<< "$INVENTORY")
+                  mapfile -t names <<< "$verified_names"
+                  if [[ "${#names[@]}" != 4 || "$(find release-assets -mindepth 1 -maxdepth 1 | wc -l)" != 4 ]]; then
+                      echo 'The downloaded artifact no longer has the four validated files.' >&2
+                      exit 1
+                  fi
+                  for name in "${names[@]}"; do
+                      file="release-assets/$name"
+                      if [[ ! -f "$file" || -L "$file" ]]; then
+                          echo "Expected a regular file: $name" >&2
+                          exit 1
+                      fi
+                      actual=$(sha256sum -- "$file")
+                      digest=$(jq -er --arg name "$name" '.[] | select(.name == $name) | .digest' <<< "$INVENTORY")
+                      if [[ "sha256:${actual%% *}" != "$digest" ]]; then
+                          echo "The validated asset changed: $name" >&2
+                          exit 1
+                      fi
+                  done
+
+                  commit=$(verify_tag)
+                  marker="<!-- vpm-package-release: $GH_REPO@$commit -->"
+                  release=$(find_release)
+                  if [[ "$release" == null ]]; then
+                      gh release create "$VERSION" --verify-tag --target "$commit" --draft --generate-notes \
+                          --title "$PACKAGE_ID $VERSION" --notes "$marker"
+                      release=$(find_release)
+                      jq -e '.draft' <<< "$release" > /dev/null
+                  fi
+
+                  missing=$(missing_assets "$release")
+                  if jq -e '.draft' <<< "$release" > /dev/null; then
+                      if ! jq -e --arg marker "$marker" '.author.login == "github-actions[bot]" and (.body | contains($marker))' <<< "$release" > /dev/null; then
+                          echo 'The version already has a draft from a different publisher or revision.' >&2
+                          exit 1
+                      fi
+                      if [[ -n "$missing" ]]; then
+                          mapfile -t missing_names <<< "$missing"
+                          missing_files=()
+                          for name in "${missing_names[@]}"; do
+                              missing_files+=("release-assets/$name")
+                          done
+                          gh release upload "$VERSION" "${missing_files[@]}"
+                      fi
+                      release_id=$(jq -er '.id' <<< "$release")
+                      endpoint="repos/$GH_REPO/releases/$release_id"
+                      release=$(gh api "$endpoint")
+                      jq -e --arg marker "$marker" '.draft and (.body | contains($marker))' <<< "$release" > /dev/null
+                      missing=$(missing_assets "$release")
+                      if [[ -n "$missing" ]]; then
+                          echo 'The release draft is missing verified assets.' >&2
+                          exit 1
+                      fi
+                      [[ "$(verify_tag)" == "$commit" ]]
+                      release=$(gh api --method PATCH "$endpoint" -F draft=false)
+                  fi
+
+                  missing=$(missing_assets "$release")
+                  jq -e '.draft == false' <<< "$release" > /dev/null
+                  if [[ -n "$missing" ]]; then
+                      echo 'The published release does not contain all four verified assets.' >&2
+                      exit 1
+                  fi
+                  jq -er '.html_url' <<< "$release"
+
+    refresh-listing:
+        if: inputs.refresh-listing
+        needs: publish
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            actions: write
+        steps:
+            - name: Refresh the same repository's VPM listing
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+              run: gh workflow run build-listing.yml --ref "$DEFAULT_BRANCH"
