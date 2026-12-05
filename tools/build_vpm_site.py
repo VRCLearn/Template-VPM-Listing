@@ -1,0 +1,223 @@
+"""Build the static package directory around an existing VPM index."""
+
+import argparse
+from html import escape
+import json
+from pathlib import Path
+import re
+import shutil
+from string import Template
+import tempfile
+from urllib.parse import quote, urlencode, urlsplit
+
+
+SITE = Path(__file__).resolve().parents[1] / "site"
+SEMVER = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+BANNER_TYPES = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
+PACKAGE_TYPES = {"Avatar": "avatars", "World": "worlds", "Any": "any"}
+
+
+def text(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def web_url(value):
+    value = text(value)
+    if any(char.isspace() or ord(char) < 32 or ord(char) == 127 or char == "\\" for char in value):
+        return ""
+    try:
+        parsed = urlsplit(value)
+        if (parsed.scheme in {"http", "https"} and parsed.hostname and parsed.username is None
+                and (parsed.port is None or parsed.port > 0)):
+            return value
+    except ValueError:
+        pass
+    return ""
+
+
+def mapping(value):
+    return value if isinstance(value, dict) else {}
+
+
+def read_object(raw, label):
+    value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return value
+
+
+def semver_order(version):
+    match = SEMVER.fullmatch(version)
+    if not match:
+        return None
+    prerelease = match[4].split(".") if match[4] else []
+    if any(part.isdigit() and len(part) > 1 and part.startswith("0") for part in prerelease):
+        return None
+    order = tuple((0, int(part)) if part.isdigit() else (1, part) for part in prerelease)
+    return not prerelease, int(match[1]), int(match[2]), int(match[3]), order
+
+
+def read_types(path):
+    types = {}
+    for row in path.read_text(encoding="utf-8").splitlines():
+        if not row.strip():
+            continue
+        package_id, version, package_type = row.split("\t")
+        types[(package_id, version)] = PACKAGE_TYPES[package_type]
+    return types
+
+
+def project_package(package_id, package, types):
+    versions = mapping(mapping(package).get("versions"))
+    candidates = [
+        (sort_key, version, manifest)
+        for version, manifest in versions.items()
+        if isinstance(manifest, dict) and (sort_key := semver_order(version)) is not None
+    ]
+    if not candidates:
+        return None
+    _, version, manifest = max(candidates, key=lambda release: (release[0], release[1]))
+    author = manifest.get("author")
+    dependencies = {
+        name: value for name, value in mapping(manifest.get("vpmDependencies")).items()
+        if isinstance(value, str)
+    }
+    keywords = manifest.get("keywords")
+    package_type = "any"
+    if "com.vrchat.avatars" in dependencies:
+        package_type = "avatars"
+    elif "com.vrchat.worlds" in dependencies:
+        package_type = "worlds"
+
+    return {
+        "id": package_id,
+        "displayName": text(manifest.get("displayName")) or package_id,
+        "description": text(manifest.get("description")),
+        "version": version,
+        "downloadUrl": web_url(manifest.get("url")),
+        "authorName": text(mapping(author).get("name")) or text(author),
+        "authorUrl": web_url(mapping(author).get("url")),
+        "dependencies": dependencies,
+        "keywords": [text(value) for value in keywords if text(value)] if isinstance(keywords, list) else [],
+        "license": text(manifest.get("license")),
+        "licenseUrl": web_url(manifest.get("licensesUrl")),
+        "type": types.get((package_id, version), package_type),
+    }
+
+
+def project_index(index, config, repository_url=None, types=None):
+    packages = index.get("packages")
+    if not isinstance(packages, dict):
+        raise ValueError("VPM index packages must be an object")
+    source_url = web_url(index.get("url")) or web_url(config.get("url"))
+    if not source_url:
+        raise ValueError("Set the public VPM index URL in index.json or source.json")
+    info = mapping(config.get("infoLink")) or mapping(index.get("infoLink"))
+    config_author, index_author = config.get("author"), index.get("author")
+    publisher = text(mapping(config_author).get("name")) or text(config_author)
+    publisher_url = web_url(mapping(config_author).get("url"))
+    add_query = urlencode({"url": source_url}, quote_via=quote)
+    package_types = {} if types is None else types
+
+    return {
+        "name": text(index.get("name")) or text(config.get("name")),
+        "description": text(config.get("description")) or text(index.get("description")),
+        "sourceUrl": source_url,
+        "vccAddUrl": f"vcc://vpm/addRepo?{add_query}",
+        "alcomdAddUrl": f"alcomd://repositories/add?{add_query}",
+        "repositoryUrl": web_url(repository_url) or web_url(info.get("url")),
+        "publisher": publisher or text(mapping(index_author).get("name")) or text(index_author),
+        "publisherUrl": publisher_url or web_url(mapping(index_author).get("url")) or web_url(index.get("authorUrl")),
+        "informationUrl": web_url(info.get("url")),
+        "informationText": text(info.get("text")),
+        "packages": [
+            entry for package_id, package in packages.items()
+            if (entry := project_package(package_id, package, package_types)) is not None
+        ],
+    }
+
+
+def prepare_banner(value, source_directory, staged):
+    if not isinstance(value, str) or not value:
+        return ""
+    if remote := web_url(value):
+        return remote
+    relative = Path(value)
+    source = (source_directory / relative).resolve()
+    suffix = source.suffix.lower()
+    if relative.is_absolute() or not source.is_relative_to(source_directory) or suffix not in BANNER_TYPES:
+        raise ValueError("bannerUrl must be an HTTP(S) URL or a raster image in the listing directory")
+    if not source.is_file():
+        raise ValueError(f"Listing banner does not exist: {relative}")
+    output = staged / "assets" / f"banner{suffix}"
+    output.parent.mkdir(exist_ok=True)
+    shutil.copyfile(source, output)
+    return output.relative_to(staged).as_posix()
+
+
+def render_page(data, html):
+    publisher = escape(data["publisher"])
+    if publisher and data["publisherUrl"]:
+        publisher = f'<a href="{escape(data["publisherUrl"])}">{publisher}</a>'
+    banner = f'<img class="listing-banner" src="{escape(data["banner"])}" alt="">' if data["banner"] else ""
+    package_links = "".join(
+        f'<li><a href="{escape(package["downloadUrl"])}">{escape(package["displayName"])}</a></li>'
+        for package in data["packages"] if package["downloadUrl"]
+    )
+    return Template(html).substitute(
+        listing_name=escape(data["name"]),
+        listing_description=escape(data["description"]),
+        source_url=escape(data["sourceUrl"]),
+        vcc_add_url=escape(data["vccAddUrl"]),
+        alcomd_add_url=escape(data["alcomdAddUrl"]),
+        publisher=publisher,
+        repository_url=escape(data["repositoryUrl"]),
+        asset_banner=banner,
+        noscript_package_links=package_links,
+    )
+
+
+def build(index_path, output, config_path=None, repository_url=None, types_path=None):
+    if output.exists() or output.is_symlink() or output.resolve().is_relative_to(SITE):
+        raise ValueError("Choose a new output directory outside site/")
+    raw_index = index_path.read_bytes()
+    index = read_object(raw_index, "VPM index")
+    config = read_object(config_path.read_bytes(), "Listing source") if config_path else {}
+    data = project_index(index, config, repository_url, read_types(types_path) if types_path else None)
+    source_directory = (config_path or index_path).resolve().parent
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".vpm-listing-") as temporary:
+        staged = Path(temporary) / "site"
+        shutil.copytree(SITE, staged, ignore=shutil.ignore_patterns("material.js"))
+        data["banner"] = prepare_banner(config.get("bannerUrl") or index.get("bannerUrl"), source_directory, staged)
+        html = staged / "index.html"
+        html.write_text(render_page(data, html.read_text(encoding="utf-8")), encoding="utf-8")
+        (staged / "listing-data.js").write_text(f"export default {json.dumps(data, indent=4)};\n", encoding="utf-8")
+        (staged / "index.json").write_bytes(raw_index)
+        staged.rename(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--index", type=Path, required=True, help="existing VPM index.json")
+    parser.add_argument("--config", type=Path, help="listing metadata (default: source.json if present)")
+    parser.add_argument("--repository-url", help="GitHub repository shown by the site toolbar")
+    parser.add_argument("--types", type=Path, help="optional classifications from the official VPM generator")
+    parser.add_argument("--output", type=Path, required=True, help="new directory for the website")
+    args = parser.parse_args()
+    try:
+        config = args.config
+        if config is None and Path("source.json").is_file():
+            config = Path("source.json")
+        build(args.index, args.output, config, args.repository_url, args.types)
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"VPM site build failed: {error}\n")
+    print(f"Built VPM package listing in {args.output}")
+
+
+if __name__ == "__main__":
+    main()

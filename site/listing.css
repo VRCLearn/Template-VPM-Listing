@@ -1,0 +1,154 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+    display: grid;
+    align-content: safe center;
+    min-block-size: 100svh;
+    margin: 0;
+    background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    font-family: var(--md-ref-typeface-plain);
+    line-height: 1.5;
+}
+
+a { color: var(--md-sys-color-primary); text-underline-offset: 0.2em; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.listing {
+    inline-size: min(90%, 56.25rem);
+    min-inline-size: 0;
+    margin-inline: auto;
+    padding-block: 2rem;
+    overflow-wrap: anywhere;
+}
+
+.listing-header { display: grid; justify-items: center; gap: 0.375rem; text-align: center; }
+.listing-header h1 { margin: 0; }
+.listing-description, .listing-publisher { margin: 0; color: var(--md-sys-color-on-surface-variant); }
+.listing-description { max-inline-size: 64ch; white-space: pre-line; }
+.listing-header > a { font-size: 0.875rem; }
+.listing-banner { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 5 / 1; object-fit: cover; border-radius: var(--md-sys-shape-corner-large); margin-block-end: 0.75rem; }
+
+.catalog { container-type: inline-size; margin-block-start: 1.5rem; }
+.repository-source-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+    align-items: center;
+    gap: 0.5rem;
+}
+.repository-source-actions { display: contents; }
+.repository-source-controls md-outlined-text-field { inline-size: 100%; }
+.listing-controls {
+    display: grid;
+    grid-template: "search actions" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-block-end: 0.625rem;
+}
+.listing-controls search { grid-area: search; display: block; min-inline-size: 0; }
+.listing-actions { grid-area: actions; justify-self: end; }
+.listing-toolbar { display: flex; align-items: center; gap: 0.5rem; }
+.listing-toolbar md-icon .toolbar-symbol { fill: currentColor; stroke: none; }
+.github-symbol { display: block; inline-size: 24px; block-size: 24px; fill: currentColor; }
+.repository-link {
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: 50%;
+    color: var(--md-sys-color-on-surface-variant);
+}
+.repository-link[href=""] { display: none; }
+search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 100%; }
+
+#package-directory .desktop-list-viewport { height: auto; max-block-size: 40rem; }
+.listing-desktop-list { --package-type-width: 6rem; --package-actions-width: 13.5rem; }
+.package-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, 1.25rem);
+    row-gap: 0.25rem;
+    padding-block-start: 0.25rem;
+}
+.package-summary > * {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.25rem;
+}
+.package-name, .package-id { color: var(--md-sys-color-on-surface); }
+.package-name { grid-row: 1; font-size: 1.125rem; font-weight: 600; }
+.package-description {
+    grid-row: 2;
+    margin: 0;
+    color: light-dark(
+        color-mix(in srgb, var(--md-sys-color-on-surface-variant) 80%, var(--desktop-list-row-background)),
+        color-mix(in srgb, var(--md-sys-color-on-surface-variant) 72%, var(--desktop-list-row-background))
+    );
+    font-size: 1rem;
+}
+.package-id { grid-row: 3; font-family: inherit; font-size: 0.75rem; }
+.package-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 0.125rem; }
+
+.listing-dialog {
+    --md-dialog-container-shape: var(--md-sys-shape-corner-extra-large);
+    --md-dialog-supporting-text-color: var(--md-sys-color-on-surface);
+
+    inline-size: min(35rem, calc(100vw - 2rem));
+}
+.details-content { display: grid; gap: 1rem; }
+.details-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.5rem;
+}
+.details-content :is(h2, h3, p, dl, dd, ul) { margin: 0; }
+.details-content { overflow-wrap: anywhere; }
+.details-identity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    margin-block-start: 0.25rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+.details-content h3, .details-content dt { font-size: inherit; font-weight: 600; }
+.details-information, .details-source { display: grid; gap: 0.25rem; }
+.details-type { display: flex; align-items: baseline; gap: 0.5rem; }
+.details-information ul { padding-inline-start: 1.25rem; }
+#details-description { white-space: pre-line; }
+.details-information .package-keywords { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0; list-style: none; }
+.package-keywords li {
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--md-sys-shape-corner-small);
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+}
+.details-source-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.details-source-controls md-outlined-text-field { flex: 1 1 10rem; }
+.copy-status { display: block; min-block-size: 1.25rem; color: var(--md-sys-color-on-surface-variant); font-size: 0.8125rem; }
+
+md-icon svg { inline-size: 24px; block-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
+.icon-definitions { position: absolute; inline-size: 0; block-size: 0; }
+.visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+
+@container (width < 42rem) {
+    .repository-source-controls { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+    .repository-source-controls md-outlined-text-field { grid-area: 1 / 1 / 2 / 3; }
+    .repository-source-controls [data-copy-url] { grid-area: 1 / 3; }
+    .repository-source-controls [data-show-help] { grid-area: 1 / 4; }
+    #add-to-vcc { grid-area: 2 / 1; }
+    #add-to-alcomd { grid-area: 2 / 2 / 3 / 5; justify-self: start; }
+}
+
+@container (width < 32rem) {
+    .listing-desktop-list { --package-type-width: 4.75rem; --package-actions-width: 5.75rem; }
+    .listing-desktop-list td.package-actions { padding-inline: 0.25rem; }
+    .row-add-vcc { display: none; }
+}
+
+@container (width < 26rem) {
+    .listing-controls { grid-template: "actions" auto "search" auto / minmax(0, 1fr); }
+}
