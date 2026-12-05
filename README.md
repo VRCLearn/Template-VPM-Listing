@@ -1,6 +1,6 @@
 # VRCLearn VPM Listing Template
 
-A Material 3 template for publishing a VRChat Package Manager repository. The example lists Filamented and Gesture Manager Pro. Its `index.json` feeds both Creator Companion and ALCOMD.
+A Material 3 template for publishing a VRChat Package Manager repository. The example lists three metadata-only packages for Avatar, World, and general Unity projects. Its `index.json` feeds both Creator Companion and ALCOMD.
 
 [Open the example](https://vrclearn.github.io/Template-VPM-Listing/)
 
@@ -30,6 +30,22 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist/site
 
 Open `http://127.0.0.1:8000/`. To preview a redesign of an existing listing, use its published index, source metadata, and banner. The preview keeps the original index and public installation URL.
 
+## Template example release
+
+The official template repository's `1.0.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The official VPM generator reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
+
+Run **Build and publish VPM demo release** manually to preview the same ten files as a workflow artifact. To try the three downloadable examples locally, run the following commands in a fresh `dist` directory.
+
+```sh
+npm ci --ignore-scripts
+python -B tools/build_demo_release.py build --output dist/demo-assets
+python -B tools/build_demo_release.py preview-index --assets dist/demo-assets --output dist/demo-index.json --base-url http://127.0.0.1:8000/
+python -B tools/build_vpm_site.py --config source.json --index dist/demo-index.json --output dist/demo-site
+node tools/build-material.mjs dist/demo-site
+mv dist/demo-assets dist/demo-site/releases
+python -m http.server 8000 --bind 127.0.0.1 --directory dist/demo-site
+```
+
 ## Licensing
 
-The website source is licensed under [AGPL-3.0-only](LICENSE). See [ALCOMD component attribution](vendor/alcomd/SOURCE.md) and the generated `material-licenses.txt` for bundled components and icon artwork. Packages in the example use their own licenses.
+The website source and examples are licensed under [AGPL-3.0-only](LICENSE). See [ALCOMD component attribution](vendor/alcomd/SOURCE.md) and the generated `material-licenses.txt` for bundled components and icon artwork.

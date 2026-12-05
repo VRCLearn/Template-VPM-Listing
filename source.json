@@ -6,14 +6,7 @@
         "name": "VRCLearn",
         "url": "https://github.com/VRCLearn"
     },
-    "description": "Find and add VRCLearn Unity packages to your projects.",
+    "description": "Explore the VRCLearn VPM listing template with three example packages.",
     "bannerUrl": "assets/vrclearn-banner.png",
-    "infoLink": {
-        "text": "View on GitHub",
-        "url": "https://github.com/VRCLearn/Template-VPM-Listing"
-    },
-    "githubRepos": [
-        "VRCLearn/filamented",
-        "VRCLearn/Gesture-Manager-Pro"
-    ]
+    "githubRepos": []
 }
