@@ -124,7 +124,7 @@ def project_index(index, config, types=None):
     add_query = urlencode({"url": source_url}, quote_via=quote)
     package_types = {} if types is None else types
 
-    return {
+    result = {
         "name": text(index.get("name")) or text(config.get("name")),
         "description": text(config.get("description")) or text(index.get("description")),
         "sourceUrl": source_url,
@@ -139,6 +139,12 @@ def project_index(index, config, types=None):
             if (entry := project_package(package_id, package, package_types)) is not None
         ],
     }
+    if "theme" in config:
+        theme = config["theme"]
+        if not isinstance(theme, dict) or theme.keys() - {"color", "variant"}:
+            raise ValueError("theme must be an object containing only color and variant")
+        result["theme"] = theme
+    return result
 
 
 def prepare_banner(value, source_directory, staged):

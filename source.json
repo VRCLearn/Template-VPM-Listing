@@ -8,5 +8,9 @@
     },
     "description": "Explore the VRCLearn VPM listing template with three example packages.",
     "bannerUrl": "assets/vrclearn-banner.png",
+    "theme": {
+        "color": "#6CB6FF",
+        "variant": "vibrant"
+    },
     "githubRepos": []
 }

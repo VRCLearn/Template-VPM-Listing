@@ -17,6 +17,21 @@ The default branch builds on push. Release changes in the listing repository als
 
 The build uses the vendored ALCOMD DesktopList and locked Material Web dependencies from the [ALCOMD Extension Listing template](https://github.com/ALCOMD/Template-Extension-Listing). It serves its styles, JavaScript, and license notices locally. The interface supports system, light, and dark appearances and English, Simplified Chinese, and Japanese.
 
+## Customize the colors
+
+Set optional `theme.color` to a six-digit hex color and `theme.variant` to an ALCOMD scheme. The build generates both light and dark Material 3 colors from the same seed. With no customization, the site uses the desktop defaults of `#6CB6FF` and `vibrant`.
+
+```json
+{
+    "theme": {
+        "color": "#5F8A62",
+        "variant": "tonal-spot"
+    }
+}
+```
+
+The variants are `vibrant`, `tonal-spot`, `fidelity`, `monochrome`, `neutral`, `expressive`, `content`, `rainbow`, and `fruit-salad`. Put these fields in `source.json` before building the site.
+
 ## Local preview
 
 Use Python 3.11 or later and Node.js 24. To preview the site from a generated VPM index, run the following commands and serve the output directory over HTTP.

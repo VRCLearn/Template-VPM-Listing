@@ -107,6 +107,16 @@ class BuildVpmSiteTests(unittest.TestCase):
                 data = project_index(index, {"infoLink": info})
                 self.assertEqual(render_page({**data, "banner": ""}, template), expected)
 
+    def test_theme_is_taken_from_source_metadata(self):
+        index = index_for({})
+        index["theme"] = {"variant": "monochrome"}
+        self.assertNotIn("theme", project_index(index, {}))
+
+        theme = {"color": "#5F8A62", "variant": "tonal-spot"}
+        self.assertEqual(project_index(index, {"theme": theme})["theme"], theme)
+        with self.assertRaisesRegex(ValueError, "theme must be an object"):
+            project_index(index, {"theme": {"seed": "#5F8A62"}})
+
     def test_site_keeps_the_complete_vpm_index_and_escapes_html(self):
         index = index_for({"1.0.0": {"displayName": "<Unity>", "url": "https://example.org/release.zip"}, "0.1.0": {}})
         index["name"] = "<VPM>"
