@@ -171,8 +171,6 @@ function renderLanguage() {
         if (element.hasAttribute('title')) element.title = label;
     }
     const publisherName = document.querySelector('#publisher-name');
-    const publisherUrl = externalUrl(listing.publisherUrl);
-    if (publisherUrl) publisherName.href = publisherUrl;
     const [before, after] = t('Published by {publisher}').split('{publisher}');
     publisherName.parentElement.replaceChildren(before, publisherName, after);
     publisherName.parentElement.hidden = !listing.publisher;
