@@ -1,6 +1,6 @@
 # VRCLearn VPM Listing Template
 
-A Material 3 template for publishing a VRChat Package Manager repository. The example lists HierarchyDecorator and Gesture Manager Pro. Its `index.json` feeds both Creator Companion and ALCOMD.
+A Material 3 template for publishing a VRChat Package Manager repository. The example lists Filamented and Gesture Manager Pro. Its `index.json` feeds both Creator Companion and ALCOMD.
 
 [Open the example](https://vrclearn.github.io/Template-VPM-Listing/)
 
