@@ -58,7 +58,7 @@ def semver_order(version):
     if any(part.isdigit() and len(part) > 1 and part.startswith("0") for part in prerelease):
         return None
     order = tuple((0, int(part)) if part.isdigit() else (1, part) for part in prerelease)
-    return not prerelease, int(match[1]), int(match[2]), int(match[3]), order
+    return int(match[1]), int(match[2]), int(match[3]), not prerelease, order
 
 
 def read_types(path):
@@ -80,7 +80,7 @@ def project_package(package_id, package, types):
     ]
     if not candidates:
         return None
-    _, version, manifest = max(candidates, key=lambda release: (release[0], release[1]))
+    _, version, manifest = max(candidates, key=lambda release: (release[0], (package_id, release[1]) in types))
     author = manifest.get("author")
     dependencies = {
         name: value for name, value in mapping(manifest.get("vpmDependencies")).items()
@@ -109,7 +109,7 @@ def project_package(package_id, package, types):
     }
 
 
-def project_index(index, config, repository_url=None, types=None):
+def project_index(index, config, types=None):
     packages = index.get("packages")
     if not isinstance(packages, dict):
         raise ValueError("VPM index packages must be an object")
@@ -120,6 +120,7 @@ def project_index(index, config, repository_url=None, types=None):
     config_author, index_author = config.get("author"), index.get("author")
     publisher = text(mapping(config_author).get("name")) or text(config_author)
     publisher_url = web_url(mapping(config_author).get("url"))
+    publisher_email = text(mapping(config_author).get("email")) or text(mapping(index_author).get("email"))
     add_query = urlencode({"url": source_url}, quote_via=quote)
     package_types = {} if types is None else types
 
@@ -128,10 +129,9 @@ def project_index(index, config, repository_url=None, types=None):
         "description": text(config.get("description")) or text(index.get("description")),
         "sourceUrl": source_url,
         "vccAddUrl": f"vcc://vpm/addRepo?{add_query}",
-        "alcomdAddUrl": f"alcomd://repositories/add?{add_query}",
-        "repositoryUrl": web_url(repository_url) or web_url(info.get("url")),
         "publisher": publisher or text(mapping(index_author).get("name")) or text(index_author),
         "publisherUrl": publisher_url or web_url(mapping(index_author).get("url")) or web_url(index.get("authorUrl")),
+        "publisherEmail": publisher_email,
         "informationUrl": web_url(info.get("url")),
         "informationText": text(info.get("text")),
         "packages": [
@@ -161,8 +161,17 @@ def prepare_banner(value, source_directory, staged):
 
 def render_page(data, html):
     publisher = escape(data["publisher"])
+    publisher_tooltip = f' title="{escape(data["publisherEmail"])}"' if data["publisherEmail"] else ""
     if publisher and data["publisherUrl"]:
-        publisher = f'<a href="{escape(data["publisherUrl"])}">{publisher}</a>'
+        publisher = f'<a href="{escape(data["publisherUrl"])}"{publisher_tooltip}>{publisher}</a>'
+    elif publisher and publisher_tooltip:
+        publisher = f'<span{publisher_tooltip}>{publisher}</span>'
+    information_text = data["informationText"]
+    information_url = data["informationUrl"] if information_text else ""
+    information_host = urlsplit(information_url).hostname or ""
+    information_icon = (
+        "github" if information_host == "github.com" or information_host.endswith(".github.com") else "website"
+    )
     banner = f'<img class="listing-banner" src="{escape(data["banner"])}" alt="">' if data["banner"] else ""
     package_links = "".join(
         f'<li><a href="{escape(package["downloadUrl"])}">{escape(package["displayName"])}</a></li>'
@@ -173,21 +182,22 @@ def render_page(data, html):
         listing_description=escape(data["description"]),
         source_url=escape(data["sourceUrl"]),
         vcc_add_url=escape(data["vccAddUrl"]),
-        alcomd_add_url=escape(data["alcomdAddUrl"]),
         publisher=publisher,
-        repository_url=escape(data["repositoryUrl"]),
+        information_url=escape(information_url),
+        information_text=escape(information_text),
+        information_icon=information_icon,
         asset_banner=banner,
         noscript_package_links=package_links,
     )
 
 
-def build(index_path, output, config_path=None, repository_url=None, types_path=None):
+def build(index_path, output, config_path=None, types_path=None):
     if output.exists() or output.is_symlink() or output.resolve().is_relative_to(SITE):
         raise ValueError("Choose a new output directory outside site/")
     raw_index = index_path.read_bytes()
     index = read_object(raw_index, "VPM index")
     config = read_object(config_path.read_bytes(), "Listing source") if config_path else {}
-    data = project_index(index, config, repository_url, read_types(types_path) if types_path else None)
+    data = project_index(index, config, read_types(types_path) if types_path else None)
     source_directory = (config_path or index_path).resolve().parent
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".vpm-listing-") as temporary:
@@ -205,7 +215,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, required=True, help="existing VPM index.json")
     parser.add_argument("--config", type=Path, help="listing metadata (default: source.json if present)")
-    parser.add_argument("--repository-url", help="GitHub repository shown by the site toolbar")
     parser.add_argument("--types", type=Path, help="optional classifications from the official VPM generator")
     parser.add_argument("--output", type=Path, required=True, help="new directory for the website")
     args = parser.parse_args()
@@ -213,7 +222,7 @@ def main():
         config = args.config
         if config is None and Path("source.json").is_file():
             config = Path("source.json")
-        build(args.index, args.output, config, args.repository_url, args.types)
+        build(args.index, args.output, config, args.types)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"VPM site build failed: {error}\n")
     print(f"Built VPM package listing in {args.output}")

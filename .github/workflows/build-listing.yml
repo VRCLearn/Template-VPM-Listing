@@ -79,7 +79,7 @@ jobs:
               run: |
                   set -euo pipefail
                   python -B tools/build_vpm_site.py --index "$RUNNER_TEMP/vpm-index/index.json" --config source.json \
-                      --types "$RUNNER_TEMP/vpm-index/app.js" --repository-url "https://github.com/$GITHUB_REPOSITORY" \
+                      --types "$RUNNER_TEMP/vpm-index/app.js" \
                       --output dist/site
                   node tools/build-material.mjs dist/site
             - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from tools.build_vpm_site import build, project_index, read_types
+from tools.build_vpm_site import build, project_index, read_types, render_page
 
 
 SOURCE_URL = "https://example.org/vpm/index.json?a=1&b=2"
@@ -16,9 +16,9 @@ def index_for(versions):
 
 
 class BuildVpmSiteTests(unittest.TestCase):
-    def test_latest_stable_and_vpm_metadata(self):
+    def test_stable_beats_prerelease_of_the_same_version_and_keeps_vpm_metadata(self):
         index = index_for({
-            "2.0.0-alpha.2": {"displayName": "Preview"},
+            "1.10.0-alpha.2": {"displayName": "Preview"},
             "1.2.0": {"displayName": "Older"},
             "1.10.0": {
                 "displayName": "Unity package",
@@ -32,7 +32,7 @@ class BuildVpmSiteTests(unittest.TestCase):
             },
         })
 
-        row, = project_index(index, {}, types={(PACKAGE, "2.0.0-alpha.2"): "worlds"})["packages"]
+        row, = project_index(index, {}, types={(PACKAGE, "1.10.0-alpha.2"): "worlds"})["packages"]
         self.assertEqual(row, {
             "id": PACKAGE,
             "displayName": "Unity package",
@@ -48,8 +48,8 @@ class BuildVpmSiteTests(unittest.TestCase):
             "type": "avatars",
         })
 
-    def test_prerelease_only_uses_newest_semver_and_official_type(self):
-        index = index_for({"1.0.0-beta.2": {}, "1.0.0-beta.10": {}, "1.0.0-beta.015": {}})
+    def test_higher_prerelease_beats_older_stable_and_keeps_official_type(self):
+        index = index_for({"0.9.0": {}, "1.0.0-beta.2": {}, "1.0.0-beta.10": {}, "1.0.0-beta.015": {}})
         with TemporaryDirectory() as scratch:
             types_path = Path(scratch) / "metadata.tsv"
             types_path.write_text(f"\n{PACKAGE}\t1.0.0-beta.10\tWorld\n", encoding="utf-8")
@@ -57,6 +57,13 @@ class BuildVpmSiteTests(unittest.TestCase):
         row, = data["packages"]
         self.assertEqual(row["version"], "1.0.0-beta.10")
         self.assertEqual(row["type"], "worlds")
+
+    def test_equal_semver_precedence_prefers_the_official_selection(self):
+        index = index_for({"1.0.0+first": {}, "1.0.0+second": {}, "0.9.0": {}})
+        row, = project_index(index, {})["packages"]
+        self.assertEqual(row["version"], "1.0.0+first")
+        row, = project_index(index, {}, types={(PACKAGE, "1.0.0+second"): "worlds"})["packages"]
+        self.assertEqual((row["version"], row["type"]), ("1.0.0+second", "worlds"))
 
     def test_repository_links_encode_the_real_index_url_and_reject_unsafe_urls(self):
         index = index_for({"1.0.0": {
@@ -66,25 +73,39 @@ class BuildVpmSiteTests(unittest.TestCase):
         }})
         config = {
             "url": "https://example.com/another-index.json",
-            "author": {"name": "Publisher", "url": "https://example.org/"},
+            "author": {"name": "Publisher", "url": "https://example.org/", "email": "publisher@example.org"},
             "description": "Configured metadata",
             "infoLink": {"text": "Details", "url": "https://example.org/details"},
         }
-        data = project_index(index, config, "https://github.com/example/vpm")
+        data = project_index(index, config)
         self.assertEqual(data["description"], "Configured metadata")
         self.assertEqual(data["publisher"], "Publisher")
-        self.assertEqual(data["repositoryUrl"], "https://github.com/example/vpm")
+        self.assertEqual(data["publisherEmail"], "publisher@example.org")
         self.assertEqual(data["informationUrl"], "https://example.org/details")
         self.assertEqual(data["sourceUrl"], SOURCE_URL)
-        for key, scheme, host, path in (
-            ("vccAddUrl", "vcc", "vpm", "/addRepo"),
-            ("alcomdAddUrl", "alcomd", "repositories", "/add"),
-        ):
-            link = urlsplit(data[key])
-            self.assertEqual((link.scheme, link.netloc, link.path), (scheme, host, path))
-            self.assertEqual(parse_qs(link.query), {"url": [SOURCE_URL]})
+        link = urlsplit(data["vccAddUrl"])
+        self.assertEqual((link.scheme, link.netloc, link.path), ("vcc", "vpm", "/addRepo"))
+        self.assertEqual(parse_qs(link.query), {"url": [SOURCE_URL]})
+        self.assertNotIn("alcomdAddUrl", data)
+        self.assertIn('title="publisher@example.org"', render_page({**data, "banner": ""}, "$publisher"))
         row, = data["packages"]
         self.assertFalse(row["downloadUrl"] or row["authorUrl"] or row["licenseUrl"])
+
+    def test_info_link_uses_only_its_configured_url_text_and_icon(self):
+        index = index_for({})
+        template = '$information_url | $information_text | $information_icon'
+        for info, expected in [
+            ({"url": "https://github.com/owner/repo", "text": "Review <source>"},
+             "https://github.com/owner/repo | Review &lt;source&gt; | github"),
+            ({"url": "https://github.com.example.org/guide", "text": "Read the manual"},
+             "https://github.com.example.org/guide | Read the manual | website"),
+            ({"url": "https://example.org/guide"}, " |  | website"),
+            ({"url": "javascript:alert(1)", "text": "Invalid address"}, " | Invalid address | website"),
+            ({}, " |  | website"),
+        ]:
+            with self.subTest(info=info):
+                data = project_index(index, {"infoLink": info})
+                self.assertEqual(render_page({**data, "banner": ""}, template), expected)
 
     def test_site_keeps_the_complete_vpm_index_and_escapes_html(self):
         index = index_for({"1.0.0": {"displayName": "<Unity>", "url": "https://example.org/release.zip"}, "0.1.0": {}})

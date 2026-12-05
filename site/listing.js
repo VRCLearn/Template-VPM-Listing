@@ -7,11 +7,12 @@ const preferenceMenus = toolbar.querySelectorAll('[data-preference]');
 const details = document.querySelector('#package-details');
 const help = document.querySelector('#repository-help');
 const menu = document.querySelector('#package-menu');
+const menuAdd = document.querySelector('#menu-add-to-vcc');
 const download = document.querySelector('#download-package');
 const search = document.querySelector('#package-search');
 const directory = createRoot(document.querySelector('#package-directory'));
 const addToVccUrl = document.querySelector('#add-to-vcc').getAttribute('href');
-const typeLabels = { avatars: 'Avatars', worlds: 'Worlds', any: 'Any' };
+const typeLabels = { avatars: 'Avatar', worlds: 'World', any: 'Any' };
 let locale;
 let t;
 let openPackage;
@@ -75,11 +76,10 @@ function renderDetails(record) {
     details.querySelector('#details-information').hidden = !record.description;
     setText(details, '#details-id', record.id);
     setText(details, '#details-version', `v${record.version}`);
-    setText(details, '#details-type', typeLabel(record));
     const authorUrl = externalUrl(record.authorUrl);
     renderOptionalLink('#details-author', record.authorName || (authorUrl ? t('Author website') : ''), authorUrl);
     renderDetailsList('#details-dependencies', Object.entries(record.dependencies)
-        .map(([id, range]) => `${id} @ ${range}`));
+        .map(([id, range]) => `${id} @ v${range}`));
     renderDetailsList('#details-keywords', record.keywords ?? []);
     const licenseUrl = externalUrl(record.licenseUrl);
     renderOptionalLink('#details-license', record.license || (licenseUrl ? t('View license') : ''), licenseUrl);
@@ -100,6 +100,12 @@ function rowIcon(name) {
 
 function showActions(anchor, downloadUrl) {
     menu.anchorElement?.setAttribute('aria-expanded', 'false');
+    const rowAdd = anchor.parentElement.querySelector('.row-add-vcc');
+    const rowAddVisible = rowAdd.getClientRects().length > 0;
+    menuAdd.hidden = rowAddVisible;
+    menuAdd.disabled = rowAddVisible;
+    download.hidden = !downloadUrl;
+    download.disabled = !downloadUrl;
     download.href = downloadUrl;
     menu.anchorElement = anchor;
     anchor.setAttribute('aria-expanded', 'true');
@@ -121,17 +127,17 @@ function packageRow(record) {
             typeLabel(record),
             createElement('div', null,
                 createElement('md-filled-tonal-button', {
-                    className: 'row-add-vcc', href: addToVccUrl, 'aria-label': t('Add repository to VCC'),
-                }, t('Add to VCC')),
+                    className: 'row-add-vcc', href: addToVccUrl,
+                }, t('Add to VCC/ALCOMD')),
                 createElement('md-icon-button', {
-                    className: 'show-details', title: t('Package details'), 'aria-label': t('Details for {name}', values),
+                    className: 'show-details', title: t('Package Info'), 'aria-label': t('Details for {name}', values),
                     'aria-haspopup': 'dialog', 'aria-controls': 'package-details', onClick: () => showDetails(record),
                 }, rowIcon('info')),
-                downloadUrl ? createElement('md-icon-button', {
-                    className: 'show-menu', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
+                createElement('md-icon-button', {
+                    className: downloadUrl ? 'show-menu' : 'show-menu show-menu-compact', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
                     'aria-haspopup': 'menu', 'aria-controls': 'package-menu', 'aria-expanded': 'false',
                     onClick: event => showActions(event.currentTarget, downloadUrl),
-                }, rowIcon('more')) : null),
+                }, rowIcon('more'))),
         ],
     };
 }
@@ -140,7 +146,7 @@ function renderDirectory() {
     if (menu.open) menu.close();
     const query = search.value.trim().toLowerCase();
     const columns = [
-        { key: 'name', header: t('Name') },
+        { key: 'name', header: t('Name'), className: 'package-name-cell' },
         { key: 'type', header: t('Type'), width: 'var(--package-type-width)' },
         { key: 'actions', header: createElement('span', { className: 'visually-hidden' }, t('Actions')), className: 'package-actions', width: 'var(--package-actions-width)' },
     ];
@@ -174,11 +180,6 @@ function renderLanguage() {
     const [before, after] = t('Published by {publisher}').split('{publisher}');
     publisherName.parentElement.replaceChildren(before, publisherName, after);
     publisherName.parentElement.hidden = !listing.publisher;
-    const informationLink = document.querySelector('#listing-information-link');
-    const informationUrl = externalUrl(listing.informationUrl);
-    informationLink.hidden = !informationUrl || informationUrl === externalUrl(listing.repositoryUrl);
-    informationLink.textContent = listing.informationText || t('Learn more');
-    if (!informationLink.hidden) informationLink.href = informationUrl;
     if (details.open && openPackage) renderDetails(openPackage);
     renderDirectory();
 }
@@ -225,7 +226,6 @@ search.addEventListener('input', renderDirectory);
 renderLanguage();
 syncPreferenceMenus();
 toolbar.hidden = false;
-document.querySelector('#github-button').hidden = !listing.repositoryUrl;
 
 details.addEventListener('closed', () => { openPackage = undefined; });
 for (const button of document.querySelectorAll('[data-show-help]')) {
