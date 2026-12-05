@@ -1,0 +1,17 @@
+diff --git a/PackageBuilder/Build.cs b/PackageBuilder/Build.cs
+--- a/PackageBuilder/Build.cs
++++ b/PackageBuilder/Build.cs
+@@ -377,6 +377,13 @@
+                 var manifestString = Encoding.UTF8.GetString(manifestBytes);
+                 var manifest = VRCPackageManifest.FromJson(manifestString);
+                 var hash = GetHashForBytes(bytes);
++                var captureDirectory = Environment.GetEnvironmentVariable("VPM_INDEX_MANIFEST_DIR");
++                if (!string.IsNullOrEmpty(captureDirectory))
++                {
++                    await File.WriteAllBytesAsync(
++                        Path.Combine(captureDirectory, hash + ".json"), manifestBytes);
++                }
++
+                 manifest.zipSHA256 = hash; // putting the hash in here for now
+                 // Point manifest towards release
+                 manifest.url = url;

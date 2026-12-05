@@ -13,6 +13,7 @@ const search = document.querySelector('#package-search');
 const directory = createRoot(document.querySelector('#package-directory'));
 const addToVccUrl = document.querySelector('#add-to-vcc').getAttribute('href');
 const typeLabels = { avatars: 'Avatar', worlds: 'World', any: 'Any' };
+const regionSubtag = /^([a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(-[a-z]{4})?-(?:[a-z]{2}|[0-9]{3})(?=-|$)/;
 let locale;
 let t;
 let openPackage;
@@ -27,6 +28,22 @@ function setText(parent, selector, text) {
     const element = parent.querySelector(selector);
     element.textContent = text;
     element.hidden = !text;
+}
+
+function localizedText(record, field, original = record[field]) {
+    const requested = locale.toLowerCase();
+    const regionalGroup = requested.replace(regionSubtag, '$1$2-*');
+    let fallback;
+    for (const [audience, values] of Object.entries(record.localizations ?? {})) {
+        const text = values?.[field];
+        if (typeof text !== 'string' || !text.trim()) continue;
+        const tag = audience.toLowerCase();
+        if (tag === requested) return text;
+        if (tag.replace(regionSubtag, '$1$2-*') === regionalGroup && (!fallback || tag < fallback.tag)) {
+            fallback = { text, tag };
+        }
+    }
+    return fallback?.text ?? original;
 }
 
 function externalUrl(value) {
@@ -67,11 +84,12 @@ function typeLabel(record) {
 }
 
 function renderDetails(record) {
-    const name = record.displayName || record.id;
+    const name = localizedText(record, 'displayName', record.displayName || record.id);
+    const description = localizedText(record, 'description');
     details.ariaLabel = name;
     setText(details, '#details-title', name);
-    setText(details, '#details-description', record.description);
-    details.querySelector('#details-information').hidden = !record.description;
+    setText(details, '#details-description', description);
+    details.querySelector('#details-information').hidden = !description;
     setText(details, '#details-id', record.id);
     setText(details, '#details-version', `v${record.version}`);
     const authorUrl = externalUrl(record.authorUrl);
@@ -116,7 +134,8 @@ function showActions(anchor, downloadUrl, unityPackageUrl) {
 }
 
 function packageRow(record) {
-    const name = record.displayName || record.id;
+    const name = localizedText(record, 'displayName', record.displayName || record.id);
+    const description = localizedText(record, 'description');
     const values = { name };
     const downloadUrl = externalUrl(record.downloadUrl);
     const unityPackageUrl = downloadUrl && externalUrl(record.unityPackageUrl);
@@ -125,8 +144,8 @@ function packageRow(record) {
         className: 'package-row',
         cells: [
             createElement('div', { className: 'package-summary' },
-                createElement('strong', { className: 'package-name' }, name),
-                createElement('p', { className: 'package-description', hidden: !record.description }, record.description),
+                createElement('strong', { className: 'package-name', lang: '' }, name),
+                createElement('p', { className: 'package-description', lang: '', hidden: !description }, description),
                 createElement('code', { className: 'package-id' }, record.id)),
             typeLabel(record),
             createElement('div', null,
@@ -155,7 +174,7 @@ function renderDirectory() {
         { key: 'actions', header: createElement('span', { className: 'visually-hidden' }, t('Actions')), className: 'package-actions', width: 'var(--package-actions-width)' },
     ];
     const rows = listing.packages.filter(record =>
-        [record.displayName, record.id]
+        [localizedText(record, 'displayName'), record.displayName, record.id]
             .some(value => value.toLowerCase().includes(query)));
     directory.render(createElement(DesktopList, {
         label: t('Packages'), className: 'listing-desktop-list', sizing: 'fixed', columns,
@@ -168,10 +187,11 @@ function renderLanguage() {
     locale = resolveLocale(listingPreferences.get('language'));
     t = createTranslator(locale);
     document.documentElement.lang = locale;
-    const title = listing.name;
+    const title = localizedText(listing, 'name');
+    const description = localizedText(listing, 'description');
     document.title = title;
     setText(document, '#listing-title', title);
-    setText(document, '#listing-description', listing.description);
+    setText(document, '#listing-description', description);
     for (const element of document.querySelectorAll('[data-i18n]')) {
         element.textContent = t(element.dataset.i18n);
     }

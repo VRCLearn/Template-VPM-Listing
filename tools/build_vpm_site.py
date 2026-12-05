@@ -166,7 +166,7 @@ def project_package(package_id, package, types):
     elif "com.vrchat.worlds" in dependencies:
         package_type = "worlds"
 
-    return {
+    result = {
         "id": package_id,
         "displayName": text(manifest.get("displayName")) or package_id,
         "description": text(manifest.get("description")),
@@ -180,6 +180,9 @@ def project_package(package_id, package, types):
         "licenseUrl": web_url(manifest.get("licensesUrl")),
         "type": types.get((package_id, version), package_type),
     }
+    if localizations := mapping(manifest.get("localizations")):
+        result["localizations"] = localizations
+    return result
 
 
 def project_index(index, config, types=None):
@@ -199,7 +202,7 @@ def project_index(index, config, types=None):
 
     result = {
         "name": text(index.get("name")) or text(config.get("name")),
-        "description": text(config.get("description")) or text(index.get("description")),
+        "description": text(index.get("description")) or text(config.get("description")),
         "sourceUrl": source_url,
         "vccAddUrl": f"vcc://vpm/addRepo?{add_query}",
         "publisher": publisher or text(mapping(index_author).get("name")) or text(index_author),
@@ -212,6 +215,8 @@ def project_index(index, config, types=None):
             if (entry := project_package(package_id, package, package_types)) is not None
         ],
     }
+    if localizations := mapping(index.get("localizations")):
+        result["localizations"] = localizations
     if "theme" in config:
         theme = config["theme"]
         if not isinstance(theme, dict) or theme.keys() - {"color", "variant"}:

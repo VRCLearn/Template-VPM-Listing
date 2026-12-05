@@ -118,6 +118,43 @@ class BuildVpmSiteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "theme must be an object"):
             project_index(index, {"theme": {"seed": "#5F8A62"}})
 
+    def test_publisher_localizations_come_from_the_index_and_selected_package_version(self):
+        package_localizations = {
+            "en-GB": {"displayName": "Utilities"},
+            "ja-JP": {"description": "ツールです。"},
+            "zh-CN": {"displayName": "Tools"},
+        }
+        index = index_for({
+            "1.0.0": {"displayName": "Old tools", "localizations": {"zh-CN": {"displayName": "旧工具"}}},
+            "2.0.0": {"displayName": "Tools", "localizations": package_localizations},
+        })
+        index["description"] = "Indexed listing description"
+        index["localizations"] = {"zh-CN": {"description": "示例软件包。"}}
+        config = {
+            "description": "Configuration description",
+            "infoLink": {"url": "https://example.org/guide", "text": "Project guide"},
+            "localizations": {"ja-JP": {"name": "設定のタイトル"}},
+            "packages": [{"id": PACKAGE, "localizations": {"zh-CN": {"displayName": "配置工具"}}}],
+        }
+        raw = json.dumps(index, ensure_ascii=False, indent=2).encode("utf-8") + b"\r\n"
+        with TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            original = directory / "index.json"
+            original.write_bytes(raw)
+            source = directory / "source.json"
+            source.write_text(json.dumps(config), encoding="utf-8")
+            output = directory / "site"
+            build(original, output, source)
+            self.assertEqual((output / "index.json").read_bytes(), raw)
+            module = (output / "listing-data.js").read_text(encoding="utf-8")
+            page = json.loads(module.removeprefix("export default ").rstrip().removesuffix(";"))
+            row, = page["packages"]
+            self.assertEqual(page["description"], "Indexed listing description")
+            self.assertEqual(page["localizations"], index["localizations"])
+            self.assertEqual(page["informationText"], "Project guide")
+            self.assertEqual(row["version"], "2.0.0")
+            self.assertEqual(row["localizations"], package_localizations)
+
     def test_github_downloads_require_uploaded_assets_in_the_zip_release(self):
         releases = "https://github.com/Example/Tools/releases/download/"
 

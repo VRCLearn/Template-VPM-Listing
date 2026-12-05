@@ -19,6 +19,8 @@ The default branch builds on push. Release changes in the listing repository als
 
 The build uses the vendored ALCOMD DesktopList and locked Material Web dependencies from the [ALCOMD Extension Listing template](https://github.com/ALCOMD/Template-Extension-Listing). It serves its styles, JavaScript, and license notices locally. The interface supports system, light, and dark appearances and English, Simplified Chinese, and Japanese.
 
+Use `localizations` in `source.json` to choose what each interface locale displays for the listing title and description. Package authors can add the same field to the root `package.json` in their VPM ZIP, using `displayName` for the package title. Values can include the original wording in any locale. See the [localization format](docs/vpm-localization.md) for the index layout and regional fallback rules.
+
 ## Customize the colors
 
 Set optional `theme.color` to a six-digit hex color and `theme.variant` to an ALCOMD scheme. The build generates both light and dark Material 3 colors from the same seed. With no customization, the site uses the desktop defaults of `#6CB6FF` and `vibrant`.

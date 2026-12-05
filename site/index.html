@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer">
     <meta name="color-scheme" content="light dark">
     <script src="preferences.js"></script>
-    <title>$listing_name</title>
+    <title lang="">$listing_name</title>
     <link rel="icon" href="./favicon.ico">
     <link rel="stylesheet" href="material-theme.css">
     <link rel="stylesheet" href="desktop-list.css">
@@ -17,8 +17,8 @@
     <main class="listing">
         <header class="listing-header">
             $asset_banner
-            <h1 id="listing-title" class="md-typescale-headline-large">$listing_name</h1>
-            <p id="listing-description" class="listing-description">$listing_description</p>
+            <h1 id="listing-title" class="md-typescale-headline-large" lang="">$listing_name</h1>
+            <p id="listing-description" class="listing-description" lang="">$listing_description</p>
             <p class="listing-publisher">Published by <span id="publisher-name">$publisher</span></p>
         </header>
 
@@ -95,7 +95,7 @@
             <div id="package-directory"></div>
             <noscript>
                 <p><a href="$source_url">Listing URL</a> · <a href="$vcc_add_url">Add to VCC/ALCOMD</a></p>
-                <ul>$noscript_package_links</ul>
+                <ul lang="">$noscript_package_links</ul>
             </noscript>
             <md-menu id="package-menu" positioning="fixed" anchor-corner="end-end" menu-corner="start-end">
                 <md-menu-item id="menu-add-to-vcc" type="link" href="$vcc_add_url" hidden disabled>
@@ -117,7 +117,7 @@
         <div slot="content" class="details-content">
             <header class="details-header">
                 <div>
-                    <h2 id="details-title" class="md-typescale-headline-small"></h2>
+                    <h2 id="details-title" class="md-typescale-headline-small" lang=""></h2>
                     <div class="details-identity"><code id="details-id"></code><span id="details-version"></span></div>
                 </div>
                 <md-icon-button data-close aria-label="Close" title="Close" data-i18n-label="Close" autofocus>
@@ -126,7 +126,7 @@
             </header>
             <section id="details-information" class="details-information">
                 <h3 data-i18n="Package Info">Package Info</h3>
-                <p id="details-description"></p>
+                <p id="details-description" lang=""></p>
             </section>
             <section id="details-author" class="details-information">
                 <h3 data-i18n="Author">Author</h3>

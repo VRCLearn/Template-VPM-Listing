@@ -99,7 +99,8 @@ jobs:
                   set -euo pipefail
                   source_dir="$RUNNER_TEMP/vpm-source"
                   output_dir="$RUNNER_TEMP/vpm-index"
-                  mkdir -p "$source_dir/Website" "$output_dir"
+                  manifest_dir="$RUNNER_TEMP/vpm-manifests"
+                  mkdir -p "$source_dir/Website" "$output_dir" "$manifest_dir"
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       python -B tools/build_demo_release.py config --output "$source_dir/source.json"
                   else
@@ -112,9 +113,14 @@ jobs:
                   {{ package.Name }}{{ "\t" }}{{ package.Version }}{{ "\t" }}{{ package.Type }}
                   {{ end }}
                   SCRIBAN
-                  dotnet run --project vpm-generator/PackageBuilder/PackageBuilder.csproj --framework net8.0 -p:TargetFrameworks=net8.0 -- BuildRepoListing \
+                  # Capture the raw manifest while the upstream builder has the ZIP open, before it serializes known fields.
+                  git -C vpm-generator apply "$GITHUB_WORKSPACE/.github/patches/capture-vpm-manifest.patch"
+                  VPM_INDEX_MANIFEST_DIR="$manifest_dir" dotnet run --project vpm-generator/PackageBuilder/PackageBuilder.csproj \
+                      --framework net8.0 -p:TargetFrameworks=net8.0 -- BuildRepoListing \
                       --root vpm-generator --package-listing-source-folder "$source_dir" \
                       --list-publish-directory "$output_dir" --current-listing-url "$EMPTY_INDEX_URL"
+                  python -B tools/localize_vpm_index.py --source "$source_dir/source.json" \
+                      --index "$output_dir/index.json" --manifests "$manifest_dir"
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       jq -e --slurpfile source "$source_dir/source.json" --argjson assets "$DEMO_ASSETS" '
                           .packages as $packages
