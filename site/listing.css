@@ -32,12 +32,14 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .catalog { container-type: inline-size; margin-block-start: 1.5rem; }
 .repository-source-controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    grid-template: "source add copy" auto / minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.5rem;
 }
 .repository-source-actions { display: contents; }
-.repository-source-controls md-outlined-text-field { inline-size: 100%; }
+.repository-source-controls md-outlined-text-field { grid-area: source; inline-size: 100%; }
+.repository-source-controls [data-copy-url] { grid-area: copy; }
+#add-to-vcc { grid-area: add; justify-self: start; }
 .listing-controls {
     display: grid;
     grid-template: "search actions" auto / minmax(0, 1fr) auto;
@@ -135,11 +137,7 @@ md-icon svg { inline-size: 24px; block-size: 24px; fill: none; stroke: currentCo
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 
 @container (width < 42rem) {
-    .repository-source-controls { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-    .repository-source-controls md-outlined-text-field { grid-area: 1 / 1 / 2 / 3; }
-    .repository-source-controls [data-copy-url] { grid-area: 1 / 3; }
-    .repository-source-controls [data-show-help] { grid-area: 1 / 4; }
-    #add-to-vcc { grid-area: 2 / 1; }
+    .repository-source-controls { grid-template: "source copy" auto "add add" auto / minmax(0, 1fr) auto; }
 }
 
 @container (width < 33rem) {

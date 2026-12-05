@@ -28,48 +28,6 @@ const messages = {
     License: { 'zh-CN': '许可证', 'ja-JP': 'ライセンス' },
     'View license': { 'zh-CN': '查看许可证', 'ja-JP': 'ライセンスを表示' },
     'Listing URL': { 'zh-CN': '列表网址', 'ja-JP': '一覧の URL' },
-    'How to add a listing to your VCC': { 'zh-CN': '如何在 VCC 中添加列表', 'ja-JP': 'VCC に一覧を追加する方法' },
-    'How to add this listing to your VCC': { 'zh-CN': '如何在 VCC 中添加此列表', 'ja-JP': 'この一覧を VCC に追加する方法' },
-    'VCC manual introduction': {
-        'en-US': 'To add this listing to your VCC (VRChat Creator Companion), do the following',
-        'zh-CN': '按照以下步骤将此列表添加到 VCC（VRChat Creator Companion）',
-        'ja-JP': '次の手順で、この一覧を VCC（VRChat Creator Companion）に追加します',
-    },
-    'VCC manual step 1': {
-        'en-US': 'Open your VCC and go to Settings',
-        'zh-CN': '打开 VCC 并进入设置',
-        'ja-JP': 'VCC を開き、設定に移動します',
-    },
-    'VCC manual step 2': {
-        'en-US': 'Click the "Packages" tab',
-        'zh-CN': '点击「Packages」选项卡',
-        'ja-JP': '「Packages」タブをクリックします',
-    },
-    'VCC manual step 3': {
-        'en-US': 'Click "Add Repository"',
-        'zh-CN': '点击「Add Repository」',
-        'ja-JP': '「Add Repository」をクリックします',
-    },
-    'VCC manual step 4': {
-        'en-US': 'In the field that appears - paste the url displayed below',
-        'zh-CN': '在出现的输入框中粘贴下方网址',
-        'ja-JP': '表示された入力欄に下の URL を貼り付けます',
-    },
-    'VCC manual step 5': {
-        'en-US': 'Click "Add"',
-        'zh-CN': '点击「Add」',
-        'ja-JP': '「Add」をクリックします',
-    },
-    'VCC manual step 6': {
-        'en-US': 'Check the repository info and click "I Understand"',
-        'zh-CN': '确认存储库信息后点击「I Understand」',
-        'ja-JP': 'リポジトリ情報を確認し、「I Understand」をクリックします',
-    },
-    'VCC manual step 7': {
-        'en-US': 'Go to any of your projects to see the packages from the newly added listing.',
-        'zh-CN': '打开任意项目，即可看到刚添加到列表的软件包。',
-        'ja-JP': 'いずれかのプロジェクトを開くと、追加した一覧のパッケージを確認できます。',
-    },
     'VCC docs introduction': {
         'en-US': 'You can read more about Package Listings',
         'zh-CN': '有关软件包列表的更多信息，请参阅',

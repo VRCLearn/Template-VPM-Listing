@@ -5,7 +5,6 @@ import { createTranslator, resolveLocale } from './messages.js';
 const toolbar = document.querySelector('#listing-toolbar');
 const preferenceMenus = toolbar.querySelectorAll('[data-preference]');
 const details = document.querySelector('#package-details');
-const help = document.querySelector('#repository-help');
 const menu = document.querySelector('#package-menu');
 const menuAdd = document.querySelector('#menu-add-to-vcc');
 const download = document.querySelector('#download-package');
@@ -20,10 +19,8 @@ let openPackage;
 // Material Web can mark the dialog as scrollable before its first overflow observation.
 const detailScrollStyles = new CSSStyleSheet();
 detailScrollStyles.replaceSync('.scrollable .scroller { overflow-y: auto; }');
-for (const dialog of [details, help]) {
-    dialog.shadowRoot.adoptedStyleSheets.push(detailScrollStyles);
-    dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
-}
+details.shadowRoot.adoptedStyleSheets.push(detailScrollStyles);
+details.querySelector('[data-close]').addEventListener('click', () => details.close());
 
 function setText(parent, selector, text) {
     const element = parent.querySelector(selector);
@@ -228,9 +225,6 @@ syncPreferenceMenus();
 toolbar.hidden = false;
 
 details.addEventListener('closed', () => { openPackage = undefined; });
-for (const button of document.querySelectorAll('[data-show-help]')) {
-    button.addEventListener('click', () => help.show());
-}
 
 for (const controls of document.querySelectorAll('[data-repository-source]')) {
     const source = controls.querySelector('[data-source-url]');
