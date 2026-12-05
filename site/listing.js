@@ -7,7 +7,8 @@ const preferenceMenus = toolbar.querySelectorAll('[data-preference]');
 const details = document.querySelector('#package-details');
 const menu = document.querySelector('#package-menu');
 const menuAdd = document.querySelector('#menu-add-to-vcc');
-const download = document.querySelector('#download-package');
+const downloadZip = document.querySelector('#download-package');
+const downloadUnityPackage = document.querySelector('#download-unitypackage');
 const search = document.querySelector('#package-search');
 const directory = createRoot(document.querySelector('#package-directory'));
 const addToVccUrl = document.querySelector('#add-to-vcc').getAttribute('href');
@@ -95,15 +96,20 @@ function rowIcon(name) {
         createElement('use', { href: `#icon-${name}` })));
 }
 
-function showActions(anchor, downloadUrl) {
+function setMenuDownload(item, href) {
+    item.hidden = !href;
+    item.disabled = !href;
+    item.href = href;
+}
+
+function showActions(anchor, downloadUrl, unityPackageUrl) {
     menu.anchorElement?.setAttribute('aria-expanded', 'false');
     const rowAdd = anchor.parentElement.querySelector('.row-add-vcc');
     const rowAddVisible = rowAdd.getClientRects().length > 0;
     menuAdd.hidden = rowAddVisible;
     menuAdd.disabled = rowAddVisible;
-    download.hidden = !downloadUrl;
-    download.disabled = !downloadUrl;
-    download.href = downloadUrl;
+    setMenuDownload(downloadZip, downloadUrl);
+    setMenuDownload(downloadUnityPackage, unityPackageUrl);
     menu.anchorElement = anchor;
     anchor.setAttribute('aria-expanded', 'true');
     menu.show();
@@ -113,6 +119,7 @@ function packageRow(record) {
     const name = record.displayName || record.id;
     const values = { name };
     const downloadUrl = externalUrl(record.downloadUrl);
+    const unityPackageUrl = downloadUrl && externalUrl(record.unityPackageUrl);
     return {
         key: record.id,
         className: 'package-row',
@@ -133,7 +140,7 @@ function packageRow(record) {
                 createElement('md-icon-button', {
                     className: downloadUrl ? 'show-menu' : 'show-menu show-menu-compact', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
                     'aria-haspopup': 'menu', 'aria-controls': 'package-menu', 'aria-expanded': 'false',
-                    onClick: event => showActions(event.currentTarget, downloadUrl),
+                    onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl),
                 }, rowIcon('more'))),
         ],
     };

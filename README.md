@@ -13,6 +13,8 @@ A Material 3 template for publishing a VRChat Package Manager repository. The ex
 
 The build uses the official VPM listing generator to produce `index.json` and bundles a Material 3 site from that index. The VPM index retains all available versions. The site displays the latest version in VPM version order, along with its ZIP download. Its **Add to VCC/ALCOMD** action opens the VPM repository link, and the repository URL can also be copied for manual setup.
 
+The site also offers a manual `.unitypackage` download when the ZIP and a `.unitypackage` with the same filename stem are attached to the same GitHub Release. The Pages build reads the release assets to add the link to the website data. The VPM `index.json` continues to contain the standard ZIP download metadata.
+
 The default branch builds on push. Release changes in the listing repository also refresh the site. For releases in other repositories, run **Build VPM listing** from the listing repository's Actions tab or set the listing repository's Actions variable `VPM_SCHEDULED_REFRESH` to `true` for a daily refresh.
 
 The build uses the vendored ALCOMD DesktopList and locked Material Web dependencies from the [ALCOMD Extension Listing template](https://github.com/ALCOMD/Template-Extension-Listing). It serves its styles, JavaScript, and license notices locally. The interface supports system, light, and dark appearances and English, Simplified Chinese, and Japanese.
@@ -55,7 +57,7 @@ Run **Build and publish VPM demo release** manually to preview the same ten file
 npm ci --ignore-scripts
 python -B tools/build_demo_release.py build --output dist/demo-assets
 python -B tools/build_demo_release.py preview-index --assets dist/demo-assets --output dist/demo-index.json --base-url http://127.0.0.1:8000/
-python -B tools/build_vpm_site.py --config source.json --index dist/demo-index.json --output dist/demo-site
+python -B tools/build_vpm_site.py --config source.json --index dist/demo-index.json --local-release dist/demo-assets --output dist/demo-site
 node tools/build-material.mjs dist/demo-site
 mv dist/demo-assets dist/demo-site/releases
 python -m http.server 8000 --bind 127.0.0.1 --directory dist/demo-site

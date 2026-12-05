@@ -129,6 +129,8 @@ jobs:
                       ' "$output_dir/index.json" > /dev/null
                   fi
             - name: Generate and bundle the Material listing
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   config=source.json
@@ -137,7 +139,7 @@ jobs:
                       cp "$RUNNER_TEMP/vpm-source/source.json" "$config"
                   fi
                   python -B tools/build_vpm_site.py --index "$RUNNER_TEMP/vpm-index/index.json" --config "$config" \
-                      --types "$RUNNER_TEMP/vpm-index/app.js" --output dist/site
+                      --types "$RUNNER_TEMP/vpm-index/app.js" --github-releases --output dist/site
                   node tools/build-material.mjs dist/site
             - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
               with:

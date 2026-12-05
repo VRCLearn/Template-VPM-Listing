@@ -39,6 +39,7 @@ const messages = {
     'URL copied.': { 'zh-CN': '已复制地址。', 'ja-JP': 'URL をコピーしました。' },
     'Copy the selected repository URL manually.': { 'zh-CN': '请手动复制已选中的存储库地址。', 'ja-JP': '選択したリポジトリの URL を手動でコピーしてください。' },
     'Download .ZIP': { 'zh-CN': '下载 .ZIP', 'ja-JP': '.ZIP をダウンロード' },
+    'Download .unitypackage': { 'zh-CN': '下载 .unitypackage', 'ja-JP': '.unitypackage をダウンロード' },
 };
 
 export function resolveLocale(selection, browserLocale = globalThis.navigator?.language ?? '') {

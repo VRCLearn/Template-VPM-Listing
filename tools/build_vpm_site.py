@@ -3,12 +3,15 @@
 import argparse
 from html import escape
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 from string import Template
+import sys
 import tempfile
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
+from urllib.request import Request, urlopen
 
 
 SITE = Path(__file__).resolve().parents[1] / "site"
@@ -19,6 +22,7 @@ SEMVER = re.compile(
 )
 BANNER_TYPES = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
 PACKAGE_TYPES = {"Avatar": "avatars", "World": "worlds", "Any": "any"}
+RELEASE_PATH = re.compile(r"/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/releases/download/([^/]+)/[^/]+")
 
 
 def text(value):
@@ -48,6 +52,75 @@ def read_object(raw, label):
     if not isinstance(value, dict):
         raise ValueError(f"{label} must be a JSON object")
     return value
+
+
+def github_release(download_url):
+    url = urlsplit(download_url)
+    if url.scheme != "https" or url.netloc.lower() != "github.com":
+        return None
+    match = RELEASE_PATH.fullmatch(url.path)
+    if match and match[2] not in {".", ".."}:
+        return match[1].lower(), match[2].lower(), unquote(match[3])
+    return None
+
+
+def unitypackage_downloads(assets):
+    urls = {}
+    for asset in assets:
+        name = asset.get("name")
+        if isinstance(name, str) and asset.get("state") == "uploaded" and (url := web_url(asset.get("browser_download_url"))):
+            urls[name] = url
+    return {
+        url: urls[unity_name]
+        for name, url in urls.items()
+        if name.endswith(".zip") and (unity_name := name.removesuffix(".zip") + ".unitypackage") in urls
+    }
+
+
+def github_assets(release, token):
+    owner, repo, tag = release
+    api_url = f"https://api.github.com/repos/{owner}/{repo}/releases/tags/{quote(tag, safe='')}"
+    request = Request(api_url, headers={"Accept": "application/vnd.github+json", "User-Agent": "VRCLearn-VPM-Listing"})
+    if token:
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urlopen(request, timeout=10) as response:
+            data = read_object(response.read(), "GitHub release")
+    except (OSError, ValueError) as error:
+        print(f"Could not read release attachments for {owner}/{repo} at {tag!r}: {error}", file=sys.stderr)
+        return []
+    assets = data.get("assets")
+    if data.get("draft") is not False or not isinstance(assets, list):
+        return []
+    return [
+        asset for asset in assets
+        if isinstance(asset, dict) and github_release(web_url(asset.get("browser_download_url"))) == release
+    ]
+
+
+def add_github_downloads(packages, token):
+    downloads_by_release = {}
+    for package in packages:
+        zip_url = package["downloadUrl"]
+        if release := github_release(zip_url):
+            if release not in downloads_by_release:
+                downloads_by_release[release] = unitypackage_downloads(github_assets(release, token))
+            if url := downloads_by_release[release].get(zip_url):
+                package["unityPackageUrl"] = url
+
+
+def add_local_downloads(data, directory):
+    source_url = data["sourceUrl"]
+    if urlsplit(source_url).hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise ValueError("Local release preview requires a loopback VPM index URL")
+    base_url = urljoin(source_url, "releases/")
+    downloads = unitypackage_downloads(
+        {"name": path.name, "state": "uploaded", "browser_download_url": urljoin(base_url, quote(path.name, safe=""))}
+        for path in directory.iterdir() if path.is_file()
+    )
+    for package in data["packages"]:
+        if url := downloads.get(package["downloadUrl"]):
+            package["unityPackageUrl"] = url
 
 
 def semver_order(version):
@@ -197,13 +270,17 @@ def render_page(data, html):
     )
 
 
-def build(index_path, output, config_path=None, types_path=None):
+def build(index_path, output, config_path=None, types_path=None, *, github_releases=False, local_release=None):
     if output.exists() or output.is_symlink() or output.resolve().is_relative_to(SITE):
         raise ValueError("Choose a new output directory outside site/")
     raw_index = index_path.read_bytes()
     index = read_object(raw_index, "VPM index")
     config = read_object(config_path.read_bytes(), "Listing source") if config_path else {}
     data = project_index(index, config, read_types(types_path) if types_path else None)
+    if github_releases:
+        add_github_downloads(data["packages"], os.getenv("GITHUB_TOKEN"))
+    if local_release is not None:
+        add_local_downloads(data, local_release)
     source_directory = (config_path or index_path).resolve().parent
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".vpm-listing-") as temporary:
@@ -223,12 +300,15 @@ def main():
     parser.add_argument("--config", type=Path, help="listing metadata (default: source.json if present)")
     parser.add_argument("--types", type=Path, help="optional classifications from the official VPM generator")
     parser.add_argument("--output", type=Path, required=True, help="new directory for the website")
+    releases = parser.add_mutually_exclusive_group()
+    releases.add_argument("--github-releases", action="store_true", help="read GitHub Release attachments for ZIP downloads")
+    releases.add_argument("--local-release", type=Path, help="asset directory for a loopback preview's releases/ URL")
     args = parser.parse_args()
     try:
         config = args.config
         if config is None and Path("source.json").is_file():
             config = Path("source.json")
-        build(args.index, args.output, config, args.types)
+        build(args.index, args.output, config, args.types, github_releases=args.github_releases, local_release=args.local_release)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"VPM site build failed: {error}\n")
     print(f"Built VPM package listing in {args.output}")

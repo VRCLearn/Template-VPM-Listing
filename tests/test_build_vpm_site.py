@@ -2,9 +2,10 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from tools.build_vpm_site import build, project_index, read_types, render_page
+from tools.build_vpm_site import add_github_downloads, build, project_index, read_types, render_page
 
 
 SOURCE_URL = "https://example.org/vpm/index.json?a=1&b=2"
@@ -116,6 +117,59 @@ class BuildVpmSiteTests(unittest.TestCase):
         self.assertEqual(project_index(index, {"theme": theme})["theme"], theme)
         with self.assertRaisesRegex(ValueError, "theme must be an object"):
             project_index(index, {"theme": {"seed": "#5F8A62"}})
+
+    def test_github_downloads_require_uploaded_assets_in_the_zip_release(self):
+        releases = "https://github.com/Example/Tools/releases/download/"
+
+        def asset(tag, name, *, state="uploaded", escaped_name=None):
+            return {"name": name, "state": state, "browser_download_url": f"{releases}{tag}/{escaped_name or name}"}
+
+        tag = "v1.0.0"
+        zip_asset = asset(tag, "With space.zip", escaped_name="With%20space.zip")
+        unity_asset = asset(tag, "With space.unitypackage", escaped_name="With%20space.unitypackage")
+        only_zip = asset(tag, "only.zip")
+        release = {"draft": False, "assets": [
+            zip_asset, unity_asset, only_zip,
+            asset("v0.9.0", "only.unitypackage"),
+            asset(tag, "only.unitypackage", state="starter"),
+            asset(tag, "Only.unitypackage"),
+            asset(tag, "unlisted.unitypackage"),
+        ]}
+        packages = [
+            {"downloadUrl": entry["browser_download_url"]}
+            for entry in (zip_asset, only_zip, asset(tag, "unlisted.zip"))
+        ]
+        with patch("tools.build_vpm_site.urlopen") as request:
+            request.return_value.__enter__.return_value.read.return_value = json.dumps(release).encode()
+            add_github_downloads(packages, None)
+        self.assertEqual(request.call_count, 1)
+        self.assertEqual(request.call_args.args[0].full_url, "https://api.github.com/repos/example/tools/releases/tags/v1.0.0")
+        self.assertEqual(packages[0]["unityPackageUrl"], unity_asset["browser_download_url"])
+        self.assertNotIn("unityPackageUrl", packages[1])
+        self.assertNotIn("unityPackageUrl", packages[2])
+
+    def test_local_release_changes_only_the_website_data(self):
+        base_url = "http://127.0.0.1:8000/demo/"
+        index = index_for({"1.0.0": {"url": f"{base_url}releases/example.zip"}})
+        index["url"] = f"{base_url}index.json"
+        raw = json.dumps(index, indent=2).encode("utf-8") + b"\r\n"
+        with TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            original = directory / "index.json"
+            original.write_bytes(raw)
+            assets = directory / "assets"
+            assets.mkdir()
+            (assets / "example.zip").touch()
+            for name in ("zip-only", "both"):
+                if name == "both":
+                    (assets / "example.unitypackage").touch()
+                output = directory / name
+                build(original, output, local_release=assets)
+                self.assertEqual((output / "index.json").read_bytes(), raw)
+                module = (output / "listing-data.js").read_text(encoding="utf-8")
+                row, = json.loads(module.removeprefix("export default ").rstrip().removesuffix(";"))["packages"]
+                expected = f"{base_url}releases/example.unitypackage" if name == "both" else None
+                self.assertEqual(row.get("unityPackageUrl"), expected)
 
     def test_site_keeps_the_complete_vpm_index_and_escapes_html(self):
         index = index_for({"1.0.0": {"displayName": "<Unity>", "url": "https://example.org/release.zip"}, "0.1.0": {}})
