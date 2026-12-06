@@ -18,7 +18,8 @@
         }
     },
     "bannerUrl": "assets/vrclearn-banner.png",
-    "faviconUrl": "assets/vrclearn-icon.ico",
+    "bannerDarkUrl": "assets/vrclearn-banner-dark.png",
+    "faviconUrl": "assets/vrclearn-icon.png",
     "theme": {
         "color": "#6CB6FF",
         "variant": "vibrant"
