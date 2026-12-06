@@ -16,7 +16,7 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_URL = "https://github.com/VRCLearn/Template-VPM-Listing"
-VERSION = "1.1.0"
+VERSION = "1.0.0"
 STABLE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 CHECKSUMS = "SHA256SUMS.txt"
 MANIFEST = "package.json"
@@ -180,36 +180,31 @@ def demo_config():
     return config
 
 
-def write_config(output, versions=(VERSION,)):
+def write_config(output, versions=(VERSION,), base_url=None):
     if not versions or any(not STABLE_VERSION.fullmatch(version) for version in versions):
         raise ValueError("Demo release versions must use stable, bare SemVer tags")
     config = demo_config()
+    if base_url is not None:
+        url = urlsplit(base_url)
+        if (
+            url.scheme not in {"http", "https"} or url.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or url.username is not None or url.query or url.fragment
+        ):
+            raise ValueError("Set a loopback HTTP(S) URL for the local preview")
+        base_url = base_url.rstrip("/") + "/"
+        config["url"] = urljoin(base_url, "index.json")
     config["packages"] = [
-        {"id": manifest["name"], "releases": [package_url(manifest["name"], version) for version in versions]}
+        {
+            "id": manifest["name"],
+            "releases": [
+                urljoin(base_url, f"releases/{manifest['name']}-{version}.zip")
+                if base_url else package_url(manifest["name"], version)
+                for version in versions
+            ],
+        }
         for manifest in manifests()
     ]
     output.write_bytes(encode_json(config))
-
-
-def preview_index(assets, output, base_url):
-    verify(assets)
-    url = urlsplit(base_url)
-    if url.scheme not in {"http", "https"} or not url.netloc or url.query or url.fragment:
-        raise ValueError("Set a preview base URL using HTTP or HTTPS")
-    base = base_url.rstrip("/") + "/"
-    index = demo_config()
-    index.pop("githubRepos", None)
-    index["url"] = urljoin(base, "index.json")
-    index["packages"] = {}
-    for manifest in manifests():
-        archive = f"{stem(manifest)}.zip"
-        entry = {
-            **manifest,
-            "url": urljoin(base, f"releases/{archive}"),
-            "zipSHA256": sha256((assets / archive).read_bytes()).hexdigest(),
-        }
-        index["packages"][manifest["name"]] = {"versions": {manifest["version"]: entry}}
-    output.write_bytes(encode_json(index))
 
 
 def main():
@@ -219,21 +214,16 @@ def main():
     commands.add_parser("verify").add_argument("--assets", type=Path, required=True)
     config = commands.add_parser("config")
     config.add_argument("--output", type=Path, required=True)
-    config.add_argument("--version", dest="versions", action="append", help="published demo version to include")
-    preview = commands.add_parser("preview-index")
-    preview.add_argument("--assets", type=Path, required=True)
-    preview.add_argument("--output", type=Path, required=True)
-    preview.add_argument("--base-url", required=True, help="HTTP site root serving attachments under releases/")
+    config.add_argument("--version", dest="versions", action="append", help="demo version to include")
+    config.add_argument("--base-url", help="loopback site root serving local attachments under releases/")
     args = parser.parse_args()
     try:
         if args.command == "build":
             build(args.output)
         elif args.command == "verify":
             verify(args.assets)
-        elif args.command == "config":
-            write_config(args.output, args.versions or (VERSION,))
         else:
-            preview_index(args.assets, args.output, args.base_url)
+            write_config(args.output, args.versions or (VERSION,), args.base_url)
     except (OSError, ValueError, BadZipFile, tarfile.TarError) as error:
         parser.exit(1, f"{error}\n")
 

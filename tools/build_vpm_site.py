@@ -1,6 +1,7 @@
 """Build the static package directory around an existing VPM index."""
 
 import argparse
+from hashlib import sha256
 from html import escape
 import json
 import os
@@ -10,8 +11,14 @@ import shutil
 from string import Template
 import sys
 import tempfile
+from unicodedata import normalize
 from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
+
+if __package__:
+    from .site_images import image_markup, publish_site_images, read_site_images
+else:
+    from site_images import image_markup, publish_site_images, read_site_images
 
 
 SITE = Path(__file__).resolve().parents[1] / "site"
@@ -20,9 +27,10 @@ SEMVER = re.compile(
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 )
-BANNER_TYPES = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
 PACKAGE_TYPES = {"Avatar": "avatars", "World": "worlds", "Any": "any"}
 RELEASE_PATH = re.compile(r"/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/releases/download/([^/]+)/[^/]+")
+INVALID_DIRECTORY_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f\ud800-\udfff]')
+WINDOWS_DEVICE = re.compile(r"con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]")
 
 
 def text(value):
@@ -45,6 +53,10 @@ def web_url(value):
 
 def mapping(value):
     return value if isinstance(value, dict) else {}
+
+
+def vcc_add_url(source_url):
+    return "vcc://vpm/addRepo?" + urlencode({"url": source_url}, quote_via=quote)
 
 
 def read_object(raw, label):
@@ -153,7 +165,9 @@ def project_package(package_id, package, types):
     ]
     if not candidates:
         return None
-    _, version, manifest = max(candidates, key=lambda release: (release[0], (package_id, release[1]) in types))
+    _, version, manifest = max(candidates, key=lambda release: (
+        release[0][3], release[0], (package_id, release[1]) in types,
+    ))
     author = manifest.get("author")
     dependencies = {
         name: value for name, value in mapping(manifest.get("vpmDependencies")).items()
@@ -197,14 +211,13 @@ def project_index(index, config, types=None):
     publisher = text(mapping(config_author).get("name")) or text(config_author)
     publisher_url = web_url(mapping(config_author).get("url"))
     publisher_email = text(mapping(config_author).get("email")) or text(mapping(index_author).get("email"))
-    add_query = urlencode({"url": source_url}, quote_via=quote)
     package_types = {} if types is None else types
 
     result = {
         "name": text(index.get("name")) or text(config.get("name")),
         "description": text(index.get("description")) or text(config.get("description")),
         "sourceUrl": source_url,
-        "vccAddUrl": f"vcc://vpm/addRepo?{add_query}",
+        "vccAddUrl": vcc_add_url(source_url),
         "publisher": publisher or text(mapping(index_author).get("name")) or text(index_author),
         "publisherUrl": publisher_url or web_url(mapping(index_author).get("url")) or web_url(index.get("authorUrl")),
         "publisherEmail": publisher_email,
@@ -225,25 +238,62 @@ def project_index(index, config, types=None):
     return result
 
 
-def prepare_banner(value, source_directory, staged):
-    if not isinstance(value, str) or not value:
-        return ""
-    if remote := web_url(value):
-        return remote
-    relative = Path(value)
-    source = (source_directory / relative).resolve()
-    suffix = source.suffix.lower()
-    if relative.is_absolute() or not source.is_relative_to(source_directory) or suffix not in BANNER_TYPES:
-        raise ValueError("bannerUrl must be an HTTP(S) URL or a raster image in the listing directory")
-    if not source.is_file():
-        raise ValueError(f"Listing banner does not exist: {relative}")
-    output = staged / "assets" / f"banner{suffix}"
-    output.parent.mkdir(exist_ok=True)
-    shutil.copyfile(source, output)
-    return output.relative_to(staged).as_posix()
+def write_package_indexes(index, data, staged):
+    site_paths = {path.name for path in staged.iterdir()} | {
+        ".git", ".github",
+        "assets", "releases", "index.json", "app.js", "material.js",
+        "desktop-list.css", "material-theme.css", "material-licenses.txt",
+    }
+    occupied = {normalize("NFC", name).casefold(): name for name in sorted(site_paths)}
+    root_identity = text(index.get("id")) or data["sourceUrl"]
+    for package in data["packages"]:
+        package_id = package["id"]
+        if (
+            not package_id or package_id.endswith((".", " ")) or INVALID_DIRECTORY_CHARACTERS.search(package_id)
+            or WINDOWS_DEVICE.fullmatch(package_id.split(".", 1)[0].rstrip(" ").casefold())
+            or len(package_id.encode("utf-8")) > 255
+        ):
+            raise ValueError(f"Package ID {package_id!r} cannot be used as a directory name")
+        path_key = normalize("NFC", package_id).casefold()
+        if path_key in occupied:
+            raise ValueError(f"Package ID {package_id!r} conflicts with site path {occupied[path_key]!r}")
+        occupied[path_key] = package_id
+        index_url = urljoin(data["sourceUrl"], f"{quote(package_id, safe='')}/index.json")
+        identity = json.dumps([root_identity, package_id], separators=(",", ":")).encode("utf-8")
+        package_index = {
+            "name": package["displayName"],
+            "author": package["authorName"] or data["publisher"] or data["name"] or package_id,
+            "url": index_url,
+            "id": "vpm.package." + sha256(identity).hexdigest(),
+            "packages": {package_id: index["packages"][package_id]},
+        }
+        if package["description"]:
+            package_index["description"] = package["description"]
+        localizations = {}
+        for locale, values in package.get("localizations", {}).items():
+            fields = mapping(values)
+            localized = {
+                target: value
+                for original, target in (("displayName", "name"), ("description", "description"))
+                if text(value := fields.get(original))
+            }
+            if localized:
+                localizations[locale] = localized
+        if localizations:
+            package_index["localizations"] = localizations
+
+        destination = staged / package_id
+        destination.mkdir()
+        (destination / "index.json").write_text(
+            json.dumps(package_index, ensure_ascii=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        package["sourceUrl"] = index_url
+        package["vccAddUrl"] = vcc_add_url(index_url)
 
 
-def render_page(data, html):
+def render_page(data, html, images=None):
     publisher = escape(data["publisher"])
     publisher_tooltip = f' title="{escape(data["publisherEmail"])}"' if data["publisherEmail"] else ""
     if publisher and data["publisherUrl"]:
@@ -256,11 +306,13 @@ def render_page(data, html):
     information_icon = (
         "github" if information_host == "github.com" or information_host.endswith(".github.com") else "website"
     )
-    banner = f'<img class="listing-banner" src="{escape(data["banner"])}" alt="">' if data["banner"] else ""
-    package_links = "".join(
-        f'<li><a href="{escape(package["downloadUrl"])}">{escape(package["displayName"])}</a></li>'
-        for package in data["packages"] if package["downloadUrl"]
-    )
+    package_links = []
+    for package in data["packages"]:
+        install = f'<a href="{escape(package["vccAddUrl"])}">{escape(package["displayName"])}</a>'
+        download = package["downloadUrl"]
+        if download:
+            install += f' · <a href="{escape(download)}">Download .ZIP</a>'
+        package_links.append(f'<li>{install}</li>')
     return Template(html).substitute(
         listing_name=escape(data["name"]),
         listing_description=escape(data["description"]),
@@ -270,8 +322,8 @@ def render_page(data, html):
         information_url=escape(information_url),
         information_text=escape(information_text),
         information_icon=information_icon,
-        asset_banner=banner,
-        noscript_package_links=package_links,
+        **image_markup(images or {}),
+        noscript_package_links="".join(package_links),
     )
 
 
@@ -287,14 +339,22 @@ def build(index_path, output, config_path=None, types_path=None, *, github_relea
     if local_release is not None:
         add_local_downloads(data, local_release)
     source_directory = (config_path or index_path).resolve().parent
+    if "bannerUrl" not in config and "bannerDarkUrl" not in config and index.get("bannerUrl"):
+        config["bannerUrl"] = index["bannerUrl"]
+    images = read_site_images(config, source_directory)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent, prefix=".vpm-listing-") as temporary:
         staged = Path(temporary) / "site"
-        shutil.copytree(SITE, staged, ignore=shutil.ignore_patterns("material.js"))
-        data["banner"] = prepare_banner(config.get("bannerUrl") or index.get("bannerUrl"), source_directory, staged)
+        shutil.copytree(SITE, staged, ignore=shutil.ignore_patterns("listing.js", "material.js"))
+        image_urls = publish_site_images(images, staged)
+        write_package_indexes(index, data, staged)
         html = staged / "index.html"
-        html.write_text(render_page(data, html.read_text(encoding="utf-8")), encoding="utf-8")
-        (staged / "listing-data.js").write_text(f"export default {json.dumps(data, indent=4)};\n", encoding="utf-8")
+        html.write_text(render_page(data, html.read_text(encoding="utf-8"), image_urls), encoding="utf-8")
+        listing_json = json.dumps(data, separators=(",", ":"))
+        interactions = (SITE / "listing.js").read_text(encoding="utf-8")
+        (staged / "app.js").write_text(
+            f"const listing = JSON.parse({json.dumps(listing_json)});\n\n{interactions}", encoding="utf-8",
+        )
         (staged / "index.json").write_bytes(raw_index)
         staged.rename(output)
 

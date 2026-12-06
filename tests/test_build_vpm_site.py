@@ -1,3 +1,4 @@
+from base64 import b64decode
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,6 +7,12 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from tools.build_vpm_site import add_github_downloads, build, project_index, read_types, render_page
+
+
+def read_listing_data(output):
+    declaration = (output / "app.js").read_text(encoding="utf-8").splitlines()[0]
+    serialized = declaration.removeprefix("const listing = JSON.parse(").removesuffix(");")
+    return json.loads(json.loads(serialized))
 
 
 SOURCE_URL = "https://example.org/vpm/index.json?a=1&b=2"
@@ -49,8 +56,13 @@ class BuildVpmSiteTests(unittest.TestCase):
             "type": "avatars",
         })
 
-    def test_higher_prerelease_beats_older_stable_and_keeps_official_type(self):
-        index = index_for({"0.9.0": {}, "1.0.0-beta.2": {}, "1.0.0-beta.10": {}, "1.0.0-beta.015": {}})
+    def test_older_stable_beats_higher_prerelease(self):
+        index = index_for({"0.8.0": {}, "0.9.0": {}, "1.0.0-beta.10": {}})
+        row, = project_index(index, {})["packages"]
+        self.assertEqual(row["version"], "0.9.0")
+
+    def test_highest_prerelease_and_its_official_type_when_there_is_no_stable_version(self):
+        index = index_for({ "1.0.0-beta.2": {}, "1.0.0-beta.10": {}, "1.0.0-beta.015": {}})
         with TemporaryDirectory() as scratch:
             types_path = Path(scratch) / "metadata.tsv"
             types_path.write_text(f"\n{PACKAGE}\t1.0.0-beta.10\tWorld\n", encoding="utf-8")
@@ -88,7 +100,7 @@ class BuildVpmSiteTests(unittest.TestCase):
         self.assertEqual((link.scheme, link.netloc, link.path), ("vcc", "vpm", "/addRepo"))
         self.assertEqual(parse_qs(link.query), {"url": [SOURCE_URL]})
         self.assertNotIn("alcomdAddUrl", data)
-        self.assertIn('title="publisher@example.org"', render_page({**data, "banner": ""}, "$publisher"))
+        self.assertIn('title="publisher@example.org"', render_page({**data, "packages": []}, "$publisher"))
         row, = data["packages"]
         self.assertFalse(row["downloadUrl"] or row["authorUrl"] or row["licenseUrl"])
 
@@ -106,7 +118,7 @@ class BuildVpmSiteTests(unittest.TestCase):
         ]:
             with self.subTest(info=info):
                 data = project_index(index, {"infoLink": info})
-                self.assertEqual(render_page({**data, "banner": ""}, template), expected)
+                self.assertEqual(render_page(data, template), expected)
 
     def test_theme_is_taken_from_source_metadata(self):
         index = index_for({})
@@ -146,14 +158,141 @@ class BuildVpmSiteTests(unittest.TestCase):
             output = directory / "site"
             build(original, output, source)
             self.assertEqual((output / "index.json").read_bytes(), raw)
-            module = (output / "listing-data.js").read_text(encoding="utf-8")
-            page = json.loads(module.removeprefix("export default ").rstrip().removesuffix(";"))
+            page = read_listing_data(output)
             row, = page["packages"]
+            self.assertEqual(row["version"], "2.0.0")
             self.assertEqual(page["description"], "Indexed listing description")
             self.assertEqual(page["localizations"], index["localizations"])
-            self.assertEqual(page["informationText"], "Project guide")
-            self.assertEqual(row["version"], "2.0.0")
             self.assertEqual(row["localizations"], package_localizations)
+            self.assertIn("Project guide", (output / "index.html").read_text(encoding="utf-8"))
+
+    def test_theme_images_are_published_without_changing_the_vpm_index(self):
+        png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9xsAAAAASUVORK5CYII=")
+        index = index_for({"1.0.0": {"displayName": "Tools"}})
+        index["bannerUrl"] = "https://example.org/index-banner.png"
+        raw = json.dumps(index).encode()
+        config = {
+            "bannerUrl": "light.png",
+            "bannerDarkUrl": "https://example.org/dark.avif?a=1&b=2",
+            "faviconUrl": "light.png",
+            "faviconDarkUrl": "dark.png",
+        }
+        with TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            source = directory / "source.json"
+            original = directory / "index.json"
+            original.write_bytes(raw)
+            (directory / "light.png").write_bytes(png)
+            (directory / "dark.png").write_bytes(png)
+            source.write_text(json.dumps(config), encoding="utf-8")
+            output = directory / "site"
+            build(original, output, source)
+            page = (output / "index.html").read_text(encoding="utf-8")
+            self.assertEqual((output / "index.json").read_bytes(), raw)
+            self.assertEqual(
+                sorted(path.name for path in (output / "assets").iterdir()),
+                ["banner.png", "favicon-dark.png", "favicon.png"],
+            )
+            self.assertIn('--listing-banner: url(&quot;assets/banner.png&quot;)', page)
+            self.assertIn('--listing-banner-dark: url(&quot;https://example.org/dark.avif?a=1&amp;b=2&quot;)', page)
+            self.assertIn('data-light-href="assets/favicon.png" data-dark-href="assets/favicon-dark.png"', page)
+            del config["bannerUrl"]
+            source.write_text(json.dumps(config), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "bannerDarkUrl requires bannerUrl"):
+                build(original, directory / "invalid", source)
+
+    def test_single_package_indexes_use_display_metadata_and_keep_all_versions(self):
+        second_id = "com.example.second"
+        index = index_for({
+            "1.0.0": {
+                "displayName": "Earlier name", "description": "Earlier description",
+                "url": "https://example.org/old.zip", "zipSHA256": "a" * 64,
+            },
+            "2.0.0": {
+                "displayName": "Featured package", "description": "Featured description",
+                "author": {"name": "Package author"},
+                "url": "https://example.org/latest.zip", "zipSHA256": "b" * 64,
+                "localizations": {
+                    "zh-CN": {"displayName": "包名"},
+                    "ja-JP": {"description": "パッケージの説明"},
+                },
+            },
+        })
+        index.update(id="com.example.repository", author="Repository author", description="Repository description")
+        index["packages"][second_id] = {"versions": {"1.0.0": {"displayName": "Without description"}}}
+        raw = json.dumps(index, ensure_ascii=False).encode()
+        with TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            original = directory / "index.json"
+            original.write_bytes(raw)
+            output = directory / "site"
+            build(original, output)
+            self.assertEqual((output / "index.json").read_bytes(), raw)
+
+            first = json.loads((output / PACKAGE / "index.json").read_bytes())
+            second = json.loads((output / second_id / "index.json").read_bytes())
+            self.assertEqual(first["packages"], {PACKAGE: index["packages"][PACKAGE]})
+            self.assertEqual(second["packages"], {second_id: index["packages"][second_id]})
+            self.assertEqual(first["name"], "Featured package")
+            self.assertEqual(first["description"], "Featured description")
+            self.assertEqual(first["author"], "Package author")
+            self.assertEqual(first["localizations"], {
+                "zh-CN": {"name": "包名"}, "ja-JP": {"description": "パッケージの説明"},
+            })
+            self.assertNotIn("description", second)
+            self.assertNotIn("localizations", second)
+            self.assertEqual(second["author"], "Repository author")
+            self.assertEqual(len({first["id"], second["id"], index["id"]}), 3)
+            self.assertEqual(first["url"], f"https://example.org/vpm/{PACKAGE}/index.json")
+            self.assertEqual(second["url"], f"https://example.org/vpm/{second_id}/index.json")
+
+            directory_data = read_listing_data(output)
+            page = (output / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<script type="module" src="app.js" blocking="render"></script>', page)
+            self.assertIn("createRoot", (output / "app.js").read_text(encoding="utf-8"))
+            self.assertFalse((output / "listing.js").exists())
+            self.assertFalse((output / "listing-data.js").exists())
+            self.assertIn(f'id="add-to-vcc" href="{project_index(index, {})["vccAddUrl"]}"', page)
+            row_urls = [parse_qs(urlsplit(row["vccAddUrl"]).query)["url"][0] for row in directory_data["packages"]]
+            self.assertEqual(row_urls, [first["url"], second["url"]])
+            self.assertEqual([row["sourceUrl"] for row in directory_data["packages"]], row_urls)
+
+            # Version selection and display metadata can change without moving the repository.
+            index["packages"][PACKAGE]["versions"].pop("2.0.0")
+            original.write_text(json.dumps(index), encoding="utf-8")
+            rebuilt = directory / "rebuilt"
+            build(original, rebuilt)
+            previous = json.loads((rebuilt / PACKAGE / "index.json").read_bytes())
+            self.assertEqual((previous["id"], previous["url"]), (first["id"], first["url"]))
+            self.assertEqual(previous["name"], "Earlier name")
+
+    def test_single_package_indexes_do_not_write_over_site_files_or_escape_the_output(self):
+        cases = (
+            (("assets",), "Package ID 'assets' conflicts with site path 'assets'"),
+            (("App.JS",), "Package ID 'App.JS' conflicts with site path 'app.js'"),
+            (("material.js",), "Package ID 'material.js' conflicts with site path 'material.js'"),
+            (("con.example",), "Package ID 'con.example' cannot be used as a directory name"),
+            (("../../outside",), "Package ID '../../outside' cannot be used as a directory name"),
+            (("com.example.",), "Package ID 'com.example.' cannot be used as a directory name"),
+            ((PACKAGE, PACKAGE.upper()), f"Package ID '{PACKAGE.upper()}' conflicts with site path '{PACKAGE}'"),
+        )
+        with TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            original = directory / "index.json"
+            output = directory / "site"
+            for package_ids, error in cases:
+                with self.subTest(ids=package_ids):
+                    index = index_for({})
+                    index["packages"] = {
+                        package_id: {"versions": {"1.0.0": {"displayName": package_id}}}
+                        for package_id in package_ids
+                    }
+                    original.write_text(json.dumps(index), encoding="utf-8")
+                    with self.assertRaises(ValueError) as failure:
+                        build(original, output)
+                    self.assertEqual(str(failure.exception), error)
+                    self.assertFalse(output.exists())
+            self.assertFalse((directory / "outside").exists())
 
     def test_github_downloads_require_uploaded_assets_in_the_zip_release(self):
         releases = "https://github.com/Example/Tools/releases/download/"
@@ -203,14 +342,14 @@ class BuildVpmSiteTests(unittest.TestCase):
                 output = directory / name
                 build(original, output, local_release=assets)
                 self.assertEqual((output / "index.json").read_bytes(), raw)
-                module = (output / "listing-data.js").read_text(encoding="utf-8")
-                row, = json.loads(module.removeprefix("export default ").rstrip().removesuffix(";"))["packages"]
+                row, = read_listing_data(output)["packages"]
                 expected = f"{base_url}releases/example.unitypackage" if name == "both" else None
                 self.assertEqual(row.get("unityPackageUrl"), expected)
 
     def test_site_keeps_the_complete_vpm_index_and_escapes_html(self):
         index = index_for({"1.0.0": {"displayName": "<Unity>", "url": "https://example.org/release.zip"}, "0.1.0": {}})
         index["name"] = "<VPM>"
+        index["author"] = "</script><test>"
         raw = json.dumps(index, indent=2).encode("utf-8") + b"\r\n"
         with TemporaryDirectory() as scratch:
             directory = Path(scratch)
@@ -224,9 +363,11 @@ class BuildVpmSiteTests(unittest.TestCase):
                 self.assertIn("&lt;VPM&gt;", page)
                 self.assertIn("&lt;Unity&gt;", page)
                 self.assertNotIn("<Unity>", page)
+                self.assertNotIn("</script><test>", page)
+                self.assertEqual(read_listing_data(output)["publisher"], "</script><test>")
             self.assertEqual(
-                (directory / "first/listing-data.js").read_bytes(),
-                (directory / "second/listing-data.js").read_bytes(),
+                read_listing_data(directory / "first"),
+                read_listing_data(directory / "second"),
             )
 
 

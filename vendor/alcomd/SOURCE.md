@@ -15,4 +15,6 @@ The listing toolbar uses the same icon artwork as the [ALCOMD website header](ht
 
 The website link uses the Google Material Symbols Rounded [`language` icon](https://github.com/google/material-design-icons/blob/e083cc60a0828fdd3b404cea0cb8a5b900e9c23e/symbols/web/language/materialsymbolsrounded/language_24px.svg), under Apache-2.0.
 
+The package type icons use the unchanged `account_circle`, `public`, and `help` artwork from `packages/alcomd-ui/assets/material-symbols/24/`, under Apache-2.0.
+
 The build-time palette uses the unmodified `packages/alcomd-ui/src/theme.ts` from [ALCOMD desktop commit `c6fc842173dd145c308698f9609938d5abe7de8a`](https://github.com/ALCOMD/ALCOMD/blob/c6fc842173dd145c308698f9609938d5abe7de8a/packages/alcomd-ui/src/theme.ts). It uses the desktop's Material Color Utilities 0.4.0 (Apache-2.0) to generate static CSS.

@@ -1,5 +1,4 @@
 import { createElement, createRoot, DesktopList, flushSync } from './material.js';
-import listing from './listing-data.js';
 import { createTranslator, resolveLocale } from './messages.js';
 
 const toolbar = document.querySelector('#listing-toolbar');
@@ -11,8 +10,11 @@ const downloadZip = document.querySelector('#download-package');
 const downloadUnityPackage = document.querySelector('#download-unitypackage');
 const search = document.querySelector('#package-search');
 const directory = createRoot(document.querySelector('#package-directory'));
-const addToVccUrl = document.querySelector('#add-to-vcc').getAttribute('href');
-const typeLabels = { avatars: 'Avatar', worlds: 'World', any: 'Any' };
+const packageTypes = {
+    avatars: { label: 'Avatar', icon: 'account-circle' },
+    worlds: { label: 'World', icon: 'public' },
+    any: { label: 'Any', icon: 'help' },
+};
 const regionSubtag = /^([a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(-[a-z]{4})?-(?:[a-z]{2}|[0-9]{3})(?=-|$)/;
 let locale;
 let t;
@@ -79,8 +81,12 @@ function renderDetailsList(selector, values) {
     section.hidden = values.length === 0;
 }
 
-function typeLabel(record) {
-    return t(typeLabels[record.type] ?? typeLabels.any);
+function packageTypeCell(type) {
+    const { label, icon } = packageTypes[type] ?? packageTypes.any;
+    return createElement('span', { className: 'package-type' },
+        createElement('svg', { 'aria-hidden': true, focusable: 'false' },
+            createElement('use', { href: `#icon-type-${icon}` })),
+        createElement('span', null, t(label)));
 }
 
 function renderDetails(record) {
@@ -99,11 +105,13 @@ function renderDetails(record) {
     renderDetailsList('#details-keywords', record.keywords ?? []);
     const licenseUrl = externalUrl(record.licenseUrl);
     renderOptionalLink('#details-license', record.license || (licenseUrl ? t('View license') : ''), licenseUrl);
+    details.querySelector('[data-source-url]').value = record.sourceUrl;
 }
 
 function showDetails(record) {
     openPackage = record;
     renderDetails(record);
+    details.querySelector('[data-copy-status]').textContent = '';
     details.show();
 }
 
@@ -114,20 +122,20 @@ function rowIcon(name) {
         createElement('use', { href: `#icon-${name}` })));
 }
 
-function setMenuDownload(item, href) {
+function setMenuLink(item, href) {
     item.hidden = !href;
     item.disabled = !href;
     item.href = href;
 }
 
-function showActions(anchor, downloadUrl, unityPackageUrl) {
+function showActions(anchor, downloadUrl, unityPackageUrl, addLabel) {
     menu.anchorElement?.setAttribute('aria-expanded', 'false');
     const rowAdd = anchor.parentElement.querySelector('.row-add-vcc');
     const rowAddVisible = rowAdd.getClientRects().length > 0;
-    menuAdd.hidden = rowAddVisible;
-    menuAdd.disabled = rowAddVisible;
-    setMenuDownload(downloadZip, downloadUrl);
-    setMenuDownload(downloadUnityPackage, unityPackageUrl);
+    setMenuLink(menuAdd, rowAddVisible ? '' : rowAdd.href);
+    menuAdd.ariaLabel = addLabel;
+    setMenuLink(downloadZip, downloadUrl);
+    setMenuLink(downloadUnityPackage, unityPackageUrl);
     menu.anchorElement = anchor;
     anchor.setAttribute('aria-expanded', 'true');
     menu.show();
@@ -137,6 +145,7 @@ function packageRow(record) {
     const name = localizedText(record, 'displayName', record.displayName || record.id);
     const description = localizedText(record, 'description');
     const values = { name };
+    const addLabel = t('Add to VCC/ALCOMD ({name})', values);
     const downloadUrl = externalUrl(record.downloadUrl);
     const unityPackageUrl = downloadUrl && externalUrl(record.unityPackageUrl);
     return {
@@ -147,19 +156,19 @@ function packageRow(record) {
                 createElement('strong', { className: 'package-name', lang: '' }, name),
                 createElement('p', { className: 'package-description', lang: '', hidden: !description }, description),
                 createElement('code', { className: 'package-id' }, record.id)),
-            typeLabel(record),
+            packageTypeCell(record.type),
             createElement('div', null,
                 createElement('md-filled-tonal-button', {
-                    className: 'row-add-vcc', href: addToVccUrl,
+                    className: 'row-add-vcc', href: record.vccAddUrl, 'aria-label': addLabel,
                 }, t('Add to VCC/ALCOMD')),
                 createElement('md-icon-button', {
-                    className: 'show-details', title: t('Package Info'), 'aria-label': t('Details for {name}', values),
+                    className: 'show-details', title: t('Package information'), 'aria-label': t('Details for {name}', values),
                     'aria-haspopup': 'dialog', 'aria-controls': 'package-details', onClick: () => showDetails(record),
                 }, rowIcon('info')),
                 createElement('md-icon-button', {
                     className: downloadUrl ? 'show-menu' : 'show-menu show-menu-compact', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
                     'aria-haspopup': 'menu', 'aria-controls': 'package-menu', 'aria-expanded': 'false',
-                    onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl),
+                    onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl, addLabel),
                 }, rowIcon('more'))),
         ],
     };

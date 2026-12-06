@@ -30,7 +30,17 @@ search { min-block-size: 3.5rem; }
 .listing-header h1 { margin: 0; }
 .listing-description, .listing-publisher { margin: 0; color: var(--md-sys-color-on-surface-variant); }
 .listing-description { max-inline-size: 64ch; white-space: pre-line; }
-.listing-banner { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 5 / 1; object-fit: contain; background-color: #fff; border-radius: var(--md-sys-shape-corner-large); margin-block-end: 0.75rem; }
+.listing-banner {
+    inline-size: 100%;
+    aspect-ratio: 5 / 1;
+    background: #fff var(--listing-banner) center / contain no-repeat;
+    border-radius: var(--md-sys-shape-corner-large);
+    margin-block-end: 0.75rem;
+}
+:root[data-appearance="dark"] .listing-banner { background-image: var(--listing-banner-dark, var(--listing-banner)); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-appearance="light"]) .listing-banner { background-image: var(--listing-banner-dark, var(--listing-banner)); }
+}
 
 .catalog { container-type: inline-size; margin-block-start: 1.5rem; }
 .repository-source-controls {
@@ -67,7 +77,7 @@ search { min-block-size: 3.5rem; }
 search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 100%; }
 
 #package-directory .desktop-list-viewport { height: auto; max-block-size: 40rem; }
-.listing-desktop-list { --package-type-width: 6rem; --package-actions-width: 19rem; }
+.listing-desktop-list { --package-type-width: 8rem; --package-actions-width: 19rem; }
 .package-summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -94,6 +104,9 @@ search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 1
     font-size: 1rem;
 }
 .package-id { grid-row: 3; font-family: inherit; font-size: 0.75rem; }
+.package-type { display: inline-flex; align-items: center; max-inline-size: 100%; gap: 8px; vertical-align: top; }
+.package-type > svg { flex: none; inline-size: 24px; block-size: 24px; fill: currentColor; }
+.package-type > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .package-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 0.125rem; }
 .package-actions md-icon-button { flex: none; }
 .show-menu-compact { display: none; }

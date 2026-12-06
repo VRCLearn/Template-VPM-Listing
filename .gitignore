@@ -1,3 +1,4 @@
 /node_modules/
 /dist/
+/.demo-source.json
 __pycache__/

@@ -1,4 +1,3 @@
-from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,7 +5,6 @@ import unittest
 from zipfile import ZipFile
 
 from tools import build_demo_release as demo
-from tools.build_vpm_site import project_index
 
 
 class BuildDemoReleaseTests(unittest.TestCase):
@@ -36,38 +34,31 @@ class BuildDemoReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "matching root package.json"):
             demo.verify(self.assets)
 
-    def test_local_index_preserves_types_and_hashes_and_uses_local_downloads(self):
-        index_path = self.root / "index.json"
-        origin = "http://127.0.0.1:8000/"
-        demo.preview_index(self.assets, index_path, origin)
-        index = json.loads(index_path.read_bytes())
-        self.assertEqual(index["url"], f"{origin}index.json")
-        self.assertEqual(set(index["localizations"]), {"zh-CN", "ja-JP"})
-        for localized in index["localizations"].values():
-            self.assertNotEqual(localized["name"], index["name"])
-            self.assertNotEqual(localized["description"], index["description"])
-        self.assertEqual([record["type"] for record in project_index(index, {})["packages"]], [
-            "avatars", "worlds", "any",
-        ])
-        for package_id, versions in index["packages"].items():
-            version, = versions["versions"]
-            self.assertEqual(version, demo.VERSION)
-            name = f"{package_id}-{version}"
-            index_entry = versions["versions"][version]
-            self.assertEqual(index_entry["url"], f"{origin}releases/{name}.zip")
-            self.assertEqual(index_entry["zipSHA256"], sha256((self.assets / f"{name}.zip").read_bytes()).hexdigest())
-            localized = index_entry["localizations"]
-            self.assertEqual(set(localized), {"en-US", "zh-CN", "ja-JP"})
-            for locale, fields in localized.items():
-                self.assertEqual(fields["displayName"], index_entry["displayName"])
-                if locale == "en-US":
-                    self.assertEqual(fields["description"], index_entry["description"])
-                else:
-                    self.assertNotEqual(fields["description"], index_entry["description"])
+    def test_local_source_uses_the_same_config_with_loopback_downloads(self):
+        remote_path = self.root / "source.json"
+        local_path = self.root / "local-source.json"
+        origin = "http://127.0.0.1:8000/example/"
+        versions = (demo.VERSION, "2.0.0")
+        demo.write_config(remote_path, versions)
+        demo.write_config(local_path, versions, origin)
+        remote = json.loads(remote_path.read_bytes())
+        local = json.loads(local_path.read_bytes())
+        self.assertEqual(local.pop("url"), f"{origin}index.json")
+        remote.pop("url")
+        local_packages = local.pop("packages")
+        remote_packages = remote.pop("packages")
+        self.assertEqual(local, remote)
+        self.assertEqual([package["id"] for package in local_packages], [package["id"] for package in remote_packages])
+        for package in local_packages:
+            self.assertEqual(package["releases"], [
+                f"{origin}releases/{package['id']}-{version}.zip" for version in versions
+            ])
+        with self.assertRaisesRegex(ValueError, "loopback"):
+            demo.write_config(local_path, versions, "https://example.org/")
 
     def test_listing_source_points_to_each_self_published_zip(self):
         config_path = self.root / "source.json"
-        demo.write_config(config_path, ("1.0.0", demo.VERSION))
+        demo.write_config(config_path)
         config = json.loads(config_path.read_bytes())
         self.assertEqual(config["githubRepos"], [])
         self.assertEqual(len(config["packages"]), 3)
@@ -76,6 +67,5 @@ class BuildDemoReleaseTests(unittest.TestCase):
             manifest = json.loads((self.assets / f"{name}.package.json").read_bytes())
             self.assertEqual(package["releases"], [
                 f"https://github.com/VRCLearn/Template-VPM-Listing/releases/download/1.0.0/{package['id']}-1.0.0.zip",
-                f"https://github.com/VRCLearn/Template-VPM-Listing/releases/download/{demo.VERSION}/{name}.zip",
             ])
-            self.assertEqual(package["releases"][-1], manifest["url"])
+            self.assertEqual(package["releases"][0], manifest["url"])

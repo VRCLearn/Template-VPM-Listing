@@ -50,28 +50,25 @@ jobs:
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       release="$RUNNER_TEMP/demo-release.json"
                       release_error="$RUNNER_TEMP/demo-release-error.log"
-                      inventories=()
-                      for version in 1.0.0 1.1.0; do
-                          if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$version" > "$release" 2> "$release_error"; then
-                              if grep -Fq '(HTTP 404)' "$release_error"; then continue; fi
-                              cat "$release_error" >&2
-                              exit 1
+                      version=1.0.0
+                      if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$version" > "$release" 2> "$release_error"; then
+                          if grep -Fq '(HTTP 404)' "$release_error"; then
+                              echo 'The demo release has not been published. Keeping the current Pages site.'
+                              exit 0
                           fi
-                          if jq -e '.draft == true or .prerelease == true' "$release" > /dev/null; then
-                              continue
-                          fi
-                          inventory=$(jq -ec --arg version "$version" '
-                              select(.tag_name == $version and .draft == false and .prerelease == false
-                                  and (.assets | length == 10) and all(.assets[]; .state == "uploaded"))
-                              | [.assets[] | {version: $version, url: .browser_download_url, digest}]
-                          ' "$release")
-                          inventories+=("$inventory")
-                      done
-                      if (( ${#inventories[@]} == 0 )); then
-                          echo 'No demo releases are published. Keeping the current Pages site.'
+                          cat "$release_error" >&2
+                          exit 1
+                      fi
+                      if jq -e '.draft == true or .prerelease == true' "$release" > /dev/null; then
+                          echo 'The demo release is not public and stable. Keeping the current Pages site.'
                           exit 0
                       fi
-                      echo "demo-assets=$(printf '%s\n' "${inventories[@]}" | jq -cs add)" >> "$GITHUB_OUTPUT"
+                      inventory=$(jq -ec --arg version "$version" '
+                          select(.tag_name == $version and .draft == false and .prerelease == false
+                              and (.assets | length == 10) and all(.assets[]; .state == "uploaded"))
+                          | [.assets[] | {version: $version, url: .browser_download_url, digest}]
+                      ' "$release")
+                      echo "demo-assets=$inventory" >> "$GITHUB_OUTPUT"
                   fi
                   echo 'ready=true' >> "$GITHUB_OUTPUT"
 
@@ -102,43 +99,21 @@ jobs:
                   node-version: '24'
             - run: npm ci --ignore-scripts
             - run: python -B -m unittest discover -s tests -v
-            - name: Generate the VPM index
+            - name: Build the VPM listing
               env:
                   GITHUB_TOKEN: ${{ github.token }}
                   DEMO_ASSETS: ${{ needs.source.outputs.demo-assets }}
-                  # The upstream builder skips URLs in the previous index, so use an empty seed for a full rebuild.
-                  EMPTY_INDEX_URL: https://raw.githubusercontent.com/VRCLearn/HierarchyDecorator/e58006ef02251f8ec5cc04c929e30a615148d62b/.github/vpm/empty-index.json
               run: |
                   set -euo pipefail
-                  source_dir="$RUNNER_TEMP/vpm-source"
-                  output_dir="$RUNNER_TEMP/vpm-index"
-                  manifest_dir="$RUNNER_TEMP/vpm-manifests"
-                  mkdir -p "$source_dir/Website" "$output_dir" "$manifest_dir"
+                  config=source.json
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
-                      versions=$(jq -er 'map(.version) | unique[]' <<< "$DEMO_ASSETS")
-                      version_args=()
-                      while IFS= read -r version; do version_args+=(--version "$version"); done <<< "$versions"
-                      python -B tools/build_demo_release.py config --output "$source_dir/source.json" "${version_args[@]}"
-                  else
-                      cp source.json "$source_dir/source.json"
+                      config=.demo-source.json
+                      version=$(jq -er 'map(.version) | unique | select(length == 1) | .[0]' <<< "$DEMO_ASSETS")
+                      python -B tools/build_demo_release.py config --output "$config" --version "$version"
                   fi
-                  # The upstream renderer also computes the official package types.
-                  touch "$source_dir/Website/index.html"
-                  cat > "$source_dir/Website/app.js" <<'SCRIBAN'
-                  {{ for package in packages }}
-                  {{ package.Name }}{{ "\t" }}{{ package.Version }}{{ "\t" }}{{ package.Type }}
-                  {{ end }}
-                  SCRIBAN
-                  # Capture the raw manifest while the upstream builder has the ZIP open, before it serializes known fields.
-                  git -C vpm-generator apply "$GITHUB_WORKSPACE/.github/patches/capture-vpm-manifest.patch"
-                  VPM_INDEX_MANIFEST_DIR="$manifest_dir" dotnet run --project vpm-generator/PackageBuilder/PackageBuilder.csproj \
-                      --framework net8.0 -p:TargetFrameworks=net8.0 -- BuildRepoListing \
-                      --root vpm-generator --package-listing-source-folder "$source_dir" \
-                      --list-publish-directory "$output_dir" --current-listing-url "$EMPTY_INDEX_URL"
-                  python -B tools/localize_vpm_index.py --source "$source_dir/source.json" \
-                      --index "$output_dir/index.json" --manifests "$manifest_dir"
+                  python -B tools/build_listing.py --source "$config" --generator vpm-generator --output dist/site
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
-                      jq -e --slurpfile source "$source_dir/source.json" --argjson assets "$DEMO_ASSETS" '
+                      jq -e --slurpfile source "$config" --argjson assets "$DEMO_ASSETS" '
                           .packages as $packages
                           | ($assets | map(.version) | unique) as $releaseVersions
                           | ($packages | keys) == ($source[0].packages | map(.id) | sort)
@@ -150,21 +125,8 @@ jobs:
                                         and any($assets[]; .version == $version.key
                                             and .url == $version.value.url
                                             and .digest == ("sha256:" + $version.value.zipSHA256))))
-                      ' "$output_dir/index.json" > /dev/null
+                      ' dist/site/index.json > /dev/null
                   fi
-            - name: Generate and bundle the Material listing
-              env:
-                  GITHUB_TOKEN: ${{ github.token }}
-              run: |
-                  set -euo pipefail
-                  config=source.json
-                  if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
-                      config=.demo-source.json
-                      cp "$RUNNER_TEMP/vpm-source/source.json" "$config"
-                  fi
-                  python -B tools/build_vpm_site.py --index "$RUNNER_TEMP/vpm-index/index.json" --config "$config" \
-                      --types "$RUNNER_TEMP/vpm-index/app.js" --github-releases --output dist/site
-                  node tools/build-material.mjs dist/site
             - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
               with:
                   path: dist/site
