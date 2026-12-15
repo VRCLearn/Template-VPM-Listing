@@ -5,13 +5,3 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 You may use this template under either the MIT License (LICENSE-MIT) or
 the Apache License, Version 2.0 (LICENSE-APACHE), at your option.
-
-This grant covers the website, build tools, workflows, documentation,
-examples and VRCLearn-owned assets. It also covers all first-party
-ALCOMD code and styles included in this template, including the copies
-in vendor/alcomd.
-
-Third-party dependencies and artwork retain their own licenses.
-See vendor/alcomd/SOURCE.md and the generated material-licenses.txt
-for attribution and license details. Packages listed on the site
-retain the licenses chosen by their authors.

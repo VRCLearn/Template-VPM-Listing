@@ -2,8 +2,6 @@
 
 The template builds the ALCOMD desktop application's `DesktopList` from the immutable [ALCOMD commit `e80b11ca0dacb7aaecfd4e6c16454964df1f18ee`](https://github.com/ALCOMD/ALCOMD/tree/e80b11ca0dacb7aaecfd4e6c16454964df1f18ee).
 
-VRCLearn offers the ALCOMD code and styles included in this template under MIT OR Apache-2.0, at your option. This grant includes DesktopList, the scrolling and loading components, their styles and the build-time theme code. The links below identify the source revisions. This grant applies to the copies in the template and does not change the license of the ALCOMD project. Third-party libraries and artwork retain the licenses described below.
-
 - `DesktopList.tsx`, `ScrollArea.tsx`, and `LoadingState.tsx` are the unmodified files under `apps/alcomd-gui/src/`.
 - `scrollbars.ts` and `scrollbars.css` are the unmodified files under `packages/alcomd-ui/src/`.
 - `upstream-list.css` is the unmodified section of `apps/alcomd-gui/src/styles.css` beginning with `.desktop-list-viewport {` and ending after `.desktop-list tbody tr:hover`. The last rules outside that section target individual application pages.
