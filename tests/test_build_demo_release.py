@@ -15,6 +15,17 @@ class BuildDemoReleaseTests(unittest.TestCase):
         self.assets = self.root / "assets"
         demo.build(self.assets)
 
+    def test_example_licenses_match_template(self):
+        template = json.loads((demo.ROOT / "package.json").read_bytes())
+        lock = json.loads((demo.ROOT / "package-lock.json").read_bytes())
+        self.assertEqual(template["license"], "MIT OR Apache-2.0")
+        self.assertEqual(lock["packages"][""]["license"], template["license"])
+        for path in self.assets.glob("*.zip"):
+            with ZipFile(path) as archive:
+                manifest = json.loads(archive.read("package.json"))
+                self.assertEqual(manifest["license"], template["license"])
+                self.assertEqual(manifest["licensesUrl"], demo.REPOSITORY_URL + "/blob/main/LICENSE")
+
     def test_stage_produces_ten_reproducible_attachments(self):
         other = self.root / "other"
         demo.build(other)

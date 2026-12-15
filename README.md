@@ -101,4 +101,6 @@ Copy [the caller workflow](examples/release-package.yml) into your package repos
 
 ## Licensing
 
-The website source and examples are licensed under [AGPL-3.0-only](LICENSE). See [ALCOMD component attribution](vendor/alcomd/SOURCE.md) and the generated `material-licenses.txt` for bundled components and icon artwork.
+You can use, modify and distribute the template under your choice of the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE). This choice covers the site, tools, workflows, examples and the ALCOMD code included here. See the [license grant](LICENSE) for the full scope.
+
+You can host commercial and closed-source packages. Each package keeps its own license. Keep the applicable notices with your site. The build includes the template licenses and [component attributions](vendor/alcomd/SOURCE.md) in `material-licenses.txt`.

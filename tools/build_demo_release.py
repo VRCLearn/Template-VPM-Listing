@@ -55,7 +55,8 @@ def manifests():
                 for locale, localized_description in {"en-US": description, **localized_descriptions[kind]}.items()
             },
             "author": {"name": "VRCLearn", "email": "vpm@vrclearn.com", "url": "https://github.com/VRCLearn"},
-            "license": "AGPL-3.0-only",
+            "license": "MIT OR Apache-2.0",
+            "licensesUrl": f"{REPOSITORY_URL}/blob/main/LICENSE",
             "url": package_url(name, VERSION),
             "legacyFolders": {folder: guid},
         }
