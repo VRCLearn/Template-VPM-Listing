@@ -55,6 +55,9 @@ def manifests():
                 for locale, localized_description in {"en-US": description, **localized_descriptions[kind]}.items()
             },
             "author": {"name": "VRCLearn", "email": "vpm@vrclearn.com", "url": "https://github.com/VRCLearn"},
+            "keywords": ["vpm", "example", kind],
+            "documentationUrl": f"{REPOSITORY_URL}#readme",
+            "changelogUrl": f"{REPOSITORY_URL}/releases/tag/{VERSION}",
             "license": "MIT OR Apache-2.0",
             "licensesUrl": f"{REPOSITORY_URL}/blob/main/LICENSE",
             "url": package_url(name, VERSION),
@@ -177,7 +180,7 @@ def verify(assets):
 
 def demo_config():
     config = json.loads((ROOT / "source.json").read_bytes())
-    config["infoLink"] = {"text": "View on GitHub", "url": REPOSITORY_URL}
+    config["infoLink"] = {"text": "Source and documentation", "url": REPOSITORY_URL}
     return config
 
 

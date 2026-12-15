@@ -23,6 +23,8 @@ class BuildDemoReleaseTests(unittest.TestCase):
         for path in self.assets.glob("*.zip"):
             with ZipFile(path) as archive:
                 manifest = json.loads(archive.read("package.json"))
+                self.assertEqual(set(manifest["localizations"]), {"en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR"})
+                self.assertIn("example", manifest["keywords"])
                 self.assertEqual(manifest["license"], template["license"])
                 self.assertEqual(manifest["licensesUrl"], demo.REPOSITORY_URL + "/blob/main/LICENSE")
 

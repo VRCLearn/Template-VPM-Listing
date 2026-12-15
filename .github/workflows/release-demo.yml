@@ -69,7 +69,7 @@ jobs:
                   elif grep -Fq '(HTTP 404)' "$RUNNER_TEMP/demo-release-error.log"; then
                       gh release create "$RELEASE_TAG" dist/release/* --verify-tag \
                           --title "VRCLearn VPM Listing Demo $RELEASE_TAG" \
-                          --notes 'Placeholder VPM packages for the Avatar, World, and Any categories.'
+                          --notes 'Three VPM examples for Avatar, World and Any projects with five-language metadata, keywords, documentation links and a choice of MIT or Apache-2.0.'
                   else
                       cat "$RUNNER_TEMP/demo-release-error.log" >&2
                       exit 1
