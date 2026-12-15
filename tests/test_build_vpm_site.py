@@ -37,6 +37,8 @@ class BuildVpmSiteTests(unittest.TestCase):
                 "keywords": ["avatar", "tools"],
                 "license": "MIT",
                 "licensesUrl": "https://example.org/license",
+                "documentationUrl": "https://example.org/docs",
+                "changelogUrl": "javascript:alert(1)",
             },
         })
 
@@ -53,8 +55,17 @@ class BuildVpmSiteTests(unittest.TestCase):
             "keywords": ["avatar", "tools"],
             "license": "MIT",
             "licenseUrl": "https://example.org/license",
+            "documentationUrl": "https://example.org/docs",
+            "changelogUrl": "",
             "type": "avatars",
         })
+
+    def test_social_metadata_uses_listing_directory_and_published_banner(self):
+        data = project_index(index_for({"1.0.0": {}}), {})
+        data.update(packages=[], sourceUrl="https://example.org/tools/index.json", description='A "tool" & more')
+        page = render_page(data, "$page_url $preview_image $listing_description", {"bannerUrl": "assets/banner.png"})
+        self.assertEqual(page, 'https://example.org/tools/ <meta property="og:image" content="https://example.org/tools/assets/banner.png"> A &quot;tool&quot; &amp; more')
+        self.assertEqual(render_page(data, "$preview_image"), "")
 
     def test_older_stable_beats_higher_prerelease(self):
         index = index_for({"0.8.0": {}, "0.9.0": {}, "1.0.0-beta.10": {}})

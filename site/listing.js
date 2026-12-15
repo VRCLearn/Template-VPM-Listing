@@ -13,7 +13,7 @@ const directory = createRoot(document.querySelector('#package-directory'));
 const packageTypes = {
     avatars: { label: 'Avatar', icon: 'account-circle' },
     worlds: { label: 'World', icon: 'public' },
-    any: { label: 'Any', icon: 'help' },
+    any: { label: 'Any', icon: 'package' },
 };
 const regionSubtag = /^([a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(-[a-z]{4})?-(?:[a-z]{2}|[0-9]{3})(?=-|$)/;
 let locale;
@@ -103,6 +103,15 @@ function renderDetails(record) {
     renderDetailsList('#details-dependencies', Object.entries(record.dependencies)
         .map(([id, range]) => `${id} @ v${range}`));
     renderDetailsList('#details-keywords', record.keywords ?? []);
+    const links = details.querySelector('#details-links');
+    for (const [selector, value] of [['#details-docs', record.documentationUrl], ['#details-changelog', record.changelogUrl]]) {
+        const link = links.querySelector(selector);
+        const url = externalUrl(value);
+        link.hidden = !url;
+        if (url) link.href = url;
+        else link.removeAttribute('href');
+    }
+    links.hidden = !links.querySelector('a[href]');
     const licenseUrl = externalUrl(record.licenseUrl);
     renderOptionalLink('#details-license', record.license || (licenseUrl ? t('View license') : ''), licenseUrl);
     details.querySelector('[data-source-url]').value = record.sourceUrl;
@@ -153,7 +162,9 @@ function packageRow(record) {
         className: 'package-row',
         cells: [
             createElement('div', { className: 'package-summary' },
-                createElement('strong', { className: 'package-name', lang: '' }, name),
+                createElement('div', { className: 'package-heading' },
+                    createElement('strong', { className: 'package-name', lang: '', title: name }, name),
+                    createElement('span', { className: 'package-version' }, `v${record.version}`)),
                 createElement('p', { className: 'package-description', lang: '', hidden: !description }, description),
                 createElement('code', { className: 'package-id' }, record.id)),
             packageTypeCell(record.type),
@@ -199,6 +210,7 @@ function renderLanguage() {
     const title = localizedText(listing, 'name');
     const description = localizedText(listing, 'description');
     document.title = title;
+    document.querySelector('meta[name="description"]').content = description;
     setText(document, '#listing-title', title);
     setText(document, '#listing-description', description);
     for (const element of document.querySelectorAll('[data-i18n]')) {

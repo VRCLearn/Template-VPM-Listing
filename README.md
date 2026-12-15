@@ -7,7 +7,7 @@ A Material 3 template for publishing a VRChat Package Manager repository. The ex
 ## Create a listing
 
 1. Select **Use this template** to create your repository.
-2. Edit `source.json`. Set the repository's `name`, `id`, `author`, description, and public HTTPS `url` for `index.json`. Set `infoLink.url` and `infoLink.text` for an optional toolbar link. GitHub addresses use the GitHub icon. Other addresses use the Material website icon. The text becomes the tooltip and accessible name.
+2. Edit `source.json`. Set the repository's `name`, `id`, `author`, description, and public HTTPS `url` for `index.json`. Set `infoLink.url` and `infoLink.text` for an optional toolbar link. GitHub addresses use the GitHub icon. Other addresses use the Material website icon. The text becomes the tooltip and accessible name. Use `Source and documentation` for a translated label. The listing uses the public index directory for its Open Graph URL and its light banner for the preview image. Package details link to `documentationUrl` and `changelogUrl` when provided.
 3. List public GitHub package repositories in `githubRepos`. For packages hosted elsewhere, use `packages` with its package name and `releases` archive URLs. Each VPM archive must include its Unity `package.json` at the root. [VRChat listing source guide](https://vcc.docs.vrchat.com/guides/create-listing/)
 4. Under **Settings → Pages**, select **GitHub Actions** as the source. Run **Build VPM listing** from the default branch.
 
@@ -19,7 +19,7 @@ The site also offers a manual `.unitypackage` download when the ZIP and a `.unit
 
 The default branch builds on push. Release changes in the listing repository also refresh the site. For releases in other repositories, run **Build VPM listing** from the listing repository's Actions tab or set the listing repository's Actions variable `VPM_SCHEDULED_REFRESH` to `true` for a daily refresh.
 
-The build uses the vendored ALCOMD DesktopList and locked Material Web dependencies from the [ALCOMD Extension Listing template](https://github.com/ALCOMD/Template-Extension-Listing). It serves its styles, JavaScript, and license notices locally. The interface supports system, light, and dark appearances and English, Simplified Chinese, and Japanese.
+The build uses the vendored ALCOMD DesktopList and locked Material Web dependencies from the [ALCOMD Extension Listing template](https://github.com/ALCOMD/Template-Extension-Listing). It serves its styles, JavaScript, and license notices locally. The interface supports system, light, and dark appearances and English, Simplified Chinese, Traditional Chinese, Japanese, and Korean. Listings on the same origin share language and appearance preferences.
 
 Use `localizations` in `source.json` to choose what each interface locale displays for the listing title and description. Package authors can add the same field to the root `package.json` in their VPM ZIP, using `displayName` for the package title. Values can include the original wording in any locale. See the [localization format](docs/vpm-localization.md) for the index layout and regional fallback rules.
 
@@ -73,7 +73,7 @@ Open `http://127.0.0.1:8000/`. The preview and Pages both generate the index fro
 
 The template repository's `1.0.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The official VPM generator reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
 
-The `1.0.0` demo uses the original English package names for all three interface locales and localized descriptions for Simplified Chinese and Japanese. The listing title and description use the values configured in `source.json`.
+The `1.0.0` demo uses the original English package names for all five interface locales and localized descriptions for Simplified Chinese, Traditional Chinese, Japanese, and Korean. The listing title and description use the values configured in `source.json`.
 
 Run **Build and publish VPM demo release** manually to preview the same ten files as a workflow artifact. To preview unpublished packages locally, use the generator checkout above. Build the attachments and start a loopback server so the official generator can read the ZIPs.
 

@@ -1,13 +1,13 @@
 // Load the color mode before stylesheets to avoid flashing the system palette.
 const listingPreferences = (() => {
-    const prefix = `alcomd-listing:${new URL('.', document.currentScript.src).pathname}:`;
+    const prefix = 'vpm-listing:';
     const root = document.documentElement;
     const colorScheme = document.querySelector('meta[name="color-scheme"]');
     const favicon = document.querySelector('link[rel="icon"][data-dark-href]');
     const systemColorScheme = window.matchMedia('(prefers-color-scheme: dark)');
     const options = {
         appearance: ['system', 'light', 'dark'],
-        language: ['system', 'en-US', 'zh-CN', 'ja-JP'],
+        language: ['system', 'en-US', 'zh-CN', 'zh-TW', 'ja-JP', 'ko-KR'],
     };
 
     function load(key) {

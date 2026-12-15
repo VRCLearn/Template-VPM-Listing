@@ -192,6 +192,8 @@ def project_package(package_id, package, types):
         "keywords": [text(value) for value in keywords if text(value)] if isinstance(keywords, list) else [],
         "license": text(manifest.get("license")),
         "licenseUrl": web_url(manifest.get("licensesUrl")),
+        "documentationUrl": web_url(manifest.get("documentationUrl")),
+        "changelogUrl": web_url(manifest.get("changelogUrl")),
         "type": types.get((package_id, version), package_type),
     }
     if localizations := mapping(manifest.get("localizations")):
@@ -313,7 +315,11 @@ def render_page(data, html, images=None):
         if download:
             install += f' · <a href="{escape(download)}">Download .ZIP</a>'
         package_links.append(f'<li>{install}</li>')
+    page_url = urljoin(data["sourceUrl"], "./")
+    banner = (images or {}).get("bannerUrl")
     return Template(html).substitute(
+        page_url=escape(page_url),
+        preview_image=f'<meta property="og:image" content="{escape(urljoin(page_url, banner))}">' if banner else "",
         listing_name=escape(data["name"]),
         listing_description=escape(data["description"]),
         source_url=escape(data["sourceUrl"]),
@@ -322,6 +328,7 @@ def render_page(data, html, images=None):
         information_url=escape(information_url),
         information_text=escape(information_text),
         information_icon=information_icon,
+        information_i18n='data-i18n-label="Source and documentation"' if information_text == "Source and documentation" else "",
         **image_markup(images or {}),
         noscript_package_links="".join(package_links),
     )

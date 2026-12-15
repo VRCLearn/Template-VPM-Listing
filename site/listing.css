@@ -81,7 +81,7 @@ search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 1
 .package-summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(3, 1.25rem);
+    grid-template-rows: 1.25rem auto 1.25rem;
     row-gap: 0.25rem;
     padding-block-start: 0.25rem;
 }
@@ -93,7 +93,17 @@ search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 1
     line-height: 1.25rem;
 }
 .package-name, .package-id { color: var(--md-sys-color-on-surface); }
-.package-name { grid-row: 1; font-size: 1.125rem; font-weight: 600; }
+.package-heading { display: flex; align-items: baseline; gap: 0.5rem; }
+.package-version { font-size: 0.8125rem; color: var(--md-sys-color-on-surface-variant); flex: none; }
+#details-links:not([hidden]) { display: flex; flex-wrap: wrap; gap: 1rem; }
+.package-name { overflow: hidden; text-overflow: ellipsis; font-size: 1.125rem; font-weight: 600; }
+.package-summary > .package-description:not([hidden]) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 .package-description {
     grid-row: 2;
     margin: 0;
