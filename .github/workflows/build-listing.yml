@@ -111,6 +111,7 @@ jobs:
                       version=$(jq -er 'map(.version) | unique | select(length == 1) | .[0]' <<< "$DEMO_ASSETS")
                       python -B tools/build_demo_release.py config --output "$config" --version "$version"
                   fi
+                  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/VRChatCreatorCompanion/Repos"
                   python -B tools/build_listing.py --source "$config" --generator vpm-generator --output dist/site
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       jq -e --slurpfile source "$config" --argjson assets "$DEMO_ASSETS" '
