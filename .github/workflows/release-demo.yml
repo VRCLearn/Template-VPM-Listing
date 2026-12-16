@@ -51,12 +51,33 @@ jobs:
               with:
                   name: vpm-demo-release-assets
                   path: dist/release
+            - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+              with:
+                  path: demo-source
+                  persist-credentials: false
             - name: Publish the tagged demo release
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
               run: |
                   set -euo pipefail
+                  python3 - <<'PY' > "$RUNNER_TEMP/release-notes.md"
+                  import os, re
+                  from datetime import date
+                  from pathlib import Path
+                  version = os.environ["RELEASE_TAG"]
+                  changelog = Path("demo-source/CHANGELOG.md").read_text(encoding="utf-8-sig")
+                  entries = re.findall(
+                      r"^## \[" + re.escape(version) + r"\] - (\d{4}-\d{2}-\d{2})\n"
+                      r"(.*?)(?=^## |^\[[^\]\n]+\]: |\Z)",
+                      changelog, re.MULTILINE | re.DOTALL)
+                  if len(entries) != 1 or not re.search(r"(?m)^(?!#)\S", entries[0][1]):
+                      raise ValueError("Changelog must contain one dated, nonempty entry for the exact version.")
+                  date.fromisoformat(entries[0][0])
+                  print(entries[0][1].strip())
+
+
+                  PY
                   release="$RUNNER_TEMP/demo-release.json"
                   if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$release" 2> "$RUNNER_TEMP/demo-release-error.log"; then
                       jq -e '.draft == false and .prerelease == false and (.assets | length == 10)' "$release" > /dev/null
@@ -69,7 +90,7 @@ jobs:
                   elif grep -Fq '(HTTP 404)' "$RUNNER_TEMP/demo-release-error.log"; then
                       gh release create "$RELEASE_TAG" dist/release/* --verify-tag \
                           --title "VRCLearn VPM Listing Demo $RELEASE_TAG" \
-                          --notes 'Three VPM examples for Avatar, World and Any projects with five-language metadata, keywords, documentation links and a choice of MIT or Apache-2.0.'
+                          --notes-file "$RUNNER_TEMP/release-notes.md"
                   else
                       cat "$RUNNER_TEMP/demo-release-error.log" >&2
                       exit 1

@@ -94,7 +94,7 @@ cp -R dist/demo-site/. dist/demo-public/
 
 Copy [the caller workflow](examples/release-package.yml) into your package repository under `.github/workflows/release-package.yml`. Replace `@main` in its reusable workflow reference with the template commit you reviewed. The example calls the package repository's own `.github/scripts/build_package.py` using the VRCLearn package builder arguments. Adapt the build step if your package uses a Unity export workflow or a different entry point.
 
-1. Set the stable version in the Unity `package.json`. The build produces a VPM ZIP, a UnityPackage, a standalone `package.json`, and `SHA256SUMS.txt` covering all three files. The standalone manifest must be byte-identical to the ZIP's root manifest and carry the expected GitHub Release download URL.
+1. Include a root `CHANGELOG.md` in the package ZIP. Add one nonempty `## [X.Y.Z] - YYYY-MM-DD` entry for the release. The workflow publishes that section as the release body. Set the stable version in the Unity `package.json`. The build produces a VPM ZIP, a UnityPackage, a standalone `package.json`, and `SHA256SUMS.txt` covering all three files. The standalone manifest must be byte-identical to the ZIP's root manifest and carry the expected GitHub Release download URL.
 2. Run **Build and publish a VPM package** manually with the version to build and verify an Actions artifact.
 3. Push a matching bare version tag, such as `1.0.0`, to create the GitHub Release after verification.
 4. Add the package repository to the listing's `source.json`. Set `refresh-listing: true` in the caller when that same repository hosts the listing and already has `build-listing.yml` on its default branch. Separate listing repositories can use daily refresh.
