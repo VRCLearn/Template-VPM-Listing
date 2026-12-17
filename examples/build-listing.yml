@@ -1,0 +1,39 @@
+name: Build VPM listing
+
+on:
+    workflow_dispatch:
+    push:
+        paths:
+            - .github/vpm/**
+            - .github/workflows/build-listing.yml
+    release:
+        types: [published, edited, unpublished, deleted]
+
+permissions:
+    contents: read
+
+jobs:
+    refresh:
+        if: github.event_name == 'release'
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - name: Refresh the listing from the default branch
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+              run: gh workflow run build-listing.yml --ref "$DEFAULT_BRANCH"
+
+    publish:
+        if: github.event_name != 'release' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        concurrency: vpm-pages
+        permissions:
+            contents: read
+            actions: read
+            pages: write
+            id-token: write
+        uses: VRCLearn/Template-VPM-Listing/.github/workflows/publish-listing.yml@REVIEWED_TEMPLATE_SHA
+        with:
+            source: .github/vpm/source.json
