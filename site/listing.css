@@ -76,7 +76,7 @@ search { min-block-size: 3.5rem; }
 .listing-info-link[href=""] { display: none; }
 search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 100%; }
 
-#package-directory .desktop-list-viewport { height: auto; max-block-size: 40rem; }
+#package-directory .desktop-list-viewport { height: auto; overflow: clip; }
 .listing-desktop-list { --package-type-width: 8rem; --package-actions-width: 19rem; }
 .package-summary {
     display: grid;
