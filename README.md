@@ -1,37 +1,16 @@
-# VRCLearn VPM Listing Template
+# VRCLearn VPM Package Catalog Example
 
-Publish a VRChat Package Manager repository on GitHub Pages alongside your Unity package. The site lets users add the whole repository or a single package to VCC or ALCOMD.
+[Package catalog](https://vrclearn.github.io/Template-VPM-Listing/) · [VPM index](https://vrclearn.github.io/Template-VPM-Listing/index.json) · [Changelog](CHANGELOG.md)
 
-[View the demo](https://vrclearn.github.io/Template-VPM-Listing/)
+This example repository offers three metadata-only packages for testing VRChat Creator Companion and ALCOMD. The catalog supports both the full repository and individual package listings.
 
-## Publish from your package repository
+| Example | Project type | SDK dependency |
+| --- | --- | --- |
+| VRCLearn Avatar Example | VRChat avatars | `com.vrchat.avatars` |
+| VRCLearn World Example | VRChat worlds | `com.vrchat.worlds` |
+| VRCLearn General Example | Unity projects | None |
 
-Keep your existing release process. Each public GitHub Release needs a VPM ZIP with `package.json` at its root.
-
-1. Save the following example as `.github/vpm/source.json`. Replace the name, unique listing ID, author, public index URL and GitHub repository with your own values.
-
-    ```json
-    {
-        "name": "Example Tools",
-        "id": "org.example.tools.listing",
-        "author": { "name": "Example" },
-        "url": "https://example.github.io/tools/index.json",
-        "githubRepos": ["example/tools"]
-    }
-    ```
-
-2. Copy [build-listing.yml](examples/build-listing.yml) to `.github/workflows/build-listing.yml`. Replace `REVIEWED_TEMPLATE_SHA` with the full 40-character SHA of a template commit you reviewed.
-3. In **Settings → Pages**, select **GitHub Actions**. Run **Build VPM listing** on the default branch after publishing your first ZIP. Open the configured index URL to verify the listing.
-
-The workflow refreshes the site when the configuration changes or a release event triggers it. If you publish with `GITHUB_TOKEN`, dispatch **Build VPM listing** after publishing. The [optional release workflow](docs/listing-guide.md#publish-a-vpm-package-from-your-repository) supports this with `refresh-listing: true`.
-
-To update the template, review the changes and replace the SHA in `build-listing.yml`. This single reference selects both the workflow and the site code.
-
-## More options
-
-- [Customize colors, banners and icons](docs/listing-guide.md#customize-the-colors) or [translate the listing](docs/vpm-localization.md).
-- [List packages from multiple repositories or external hosts](docs/listing-guide.md#host-a-separate-catalog).
-- [Preview the site locally](docs/listing-guide.md#local-preview) or [use a custom index builder](docs/listing-guide.md#custom-index-builders).
+The [listing guide](docs/listing-guide.md) covers publishing your own catalog, customizing its appearance and hosting packages from multiple sources.
 
 ## Licensing
 

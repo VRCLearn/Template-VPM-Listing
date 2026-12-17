@@ -1,6 +1,57 @@
 # VPM listing guide
 
-Start with the [package repository setup](../README.md#publish-from-your-package-repository). The sections below cover optional settings and publishing workflows.
+## Publish from your package repository
+
+This example uses a public GitHub repository called **Alice/MyTool**. Alice already publishes a VPM ZIP as a GitHub Release asset. The ZIP contains `package.json` at its root. You can keep your existing release process.
+
+### 1. Configure the listing
+
+In your package repository, choose **Add file → Create new file**. Enter `.github/vpm/source.json` as the filename. Paste the example below, replace the sample values and commit the file to your default branch.
+
+```json
+{
+    "name": "MyTool",
+    "id": "com.alice.mytool.listing",
+    "author": { "name": "Alice" },
+    "url": "https://alice.github.io/MyTool/index.json",
+    "githubRepos": ["Alice/MyTool"]
+}
+```
+
+| Field | What to use |
+| --- | --- |
+| `name` | The name visitors see in the catalog. |
+| `id` | A unique, stable ID for the listing. Alice uses her package ID with `.listing` appended. |
+| `author.name` | Your name or organization. |
+| `url` | Your public Pages address followed by `index.json`. For a standard project site, use `https://OWNER.github.io/REPOSITORY/index.json`. Keep the repository name's capitalization. |
+| `githubRepos` | The owner and repository from your GitHub URL. For `github.com/Alice/MyTool`, use `Alice/MyTool`. |
+
+### 2. Enable Pages and copy the workflow
+
+1. In your repository, open **Settings → Pages**. Under **Build and deployment → Source**, select **GitHub Actions**.
+2. Open [build-listing.yml](../examples/build-listing.yml) and copy the entire file. It already points to a specific template revision.
+3. Use **Add file → Create new file** again. Name the file `.github/workflows/build-listing.yml`, paste the workflow unchanged and commit it to the default branch.
+
+### 3. Check the first deployment
+
+Open **Actions → Build VPM listing**. Committing the workflow starts a build. If your first public ZIP became available later or you need to retry, click **Run workflow**, choose the default branch and click **Run workflow** again.
+
+Wait for a green check mark, then verify both addresses with your own owner and repository names.
+
+| Address in Alice's example | Expected result |
+| --- | --- |
+| `https://alice.github.io/MyTool/` | The catalog shows MyTool and its published version. |
+| `https://alice.github.io/MyTool/index.json` | The JSON contains the package ID and ZIP download URL. This is the repository URL for VCC and ALCOMD. |
+
+If the workflow is missing, check the filename and default branch. If a run fails, open the failed step in **Actions** to read the error.
+
+[GitHub Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [Manual workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+### Later releases and template updates
+
+Configuration changes and public release events refresh the listing. If your release workflow publishes with `GITHUB_TOKEN`, explicitly dispatch **Build VPM listing** after publication. The [optional release workflow](#publish-a-vpm-package-from-your-repository) supports this with `refresh-listing: true`.
+
+To update the template, review the [template commits](https://github.com/VRCLearn/Template-VPM-Listing/commits/main/) and copy the full 40-character commit ID (SHA) you want. Replace only the text after `publish-listing.yml@` in your workflow. This selects the workflow and site code together.
 
 ## Custom index builders
 

@@ -34,6 +34,6 @@ jobs:
             actions: read
             pages: write
             id-token: write
-        uses: VRCLearn/Template-VPM-Listing/.github/workflows/publish-listing.yml@REVIEWED_TEMPLATE_SHA
+        uses: VRCLearn/Template-VPM-Listing/.github/workflows/publish-listing.yml@542ae88fffbd92b0673bad8b39e420798cda730a
         with:
             source: .github/vpm/source.json
