@@ -37,4 +37,4 @@ jobs:
             actions: read
             pages: write
             id-token: write
-        uses: VRCLearn/VPM-Builder-Action/.github/workflows/build-listing.yml@f74424ff2256a648717da25634e5197b31159beb
+        uses: VRCLearn/VPM-Builder-Action/.github/workflows/build-listing.yml@649c1dea3ab9f5ecfd1b1b85f5554170fe300d05
