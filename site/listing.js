@@ -163,19 +163,20 @@ function packageRow(record) {
                 createElement('p', { className: 'package-description', lang: '', hidden: !description }, description),
                 createElement('code', { className: 'package-id' }, record.id)),
             packageTypeCell(record.type),
-            createElement('div', null,
+            createElement('div', { className: 'package-action-group' },
                 createElement('md-filled-tonal-button', {
                     className: 'row-add-vcc', href: record.vccAddUrl, 'aria-label': addLabel,
                 }, t('Add to VCC/ALCOMD')),
-                createElement('md-icon-button', {
-                    className: 'show-details', title: t('Package information'), 'aria-label': t('Details for {name}', values),
-                    'aria-haspopup': 'dialog', 'aria-controls': 'package-details', onClick: () => showDetails(record),
-                }, rowIcon('info')),
-                downloadUrl && createElement('md-icon-button', {
-                    className: 'show-menu', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
-                    'aria-haspopup': 'menu', 'aria-controls': 'package-menu', 'aria-expanded': 'false',
-                    onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl),
-                }, rowIcon('more'))),
+                createElement('span', { className: 'package-action-icons' },
+                    createElement('md-icon-button', {
+                        className: 'show-details', title: t('Package information'), 'aria-label': t('Details for {name}', values),
+                        'aria-haspopup': 'dialog', 'aria-controls': 'package-details', onClick: () => showDetails(record),
+                    }, rowIcon('info')),
+                    downloadUrl && createElement('md-icon-button', {
+                        className: 'show-menu', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
+                        'aria-haspopup': 'menu', 'aria-controls': 'package-menu', 'aria-expanded': 'false',
+                        onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl),
+                    }, rowIcon('more')))),
         ],
     };
 }
@@ -186,7 +187,7 @@ function renderDirectory() {
     const columns = [
         { key: 'name', header: t('Name'), className: 'package-name-cell' },
         { key: 'type', header: t('Type'), width: 'var(--package-type-width)' },
-        { key: 'actions', header: createElement('span', { className: 'visually-hidden' }, t('Actions')), className: 'package-actions', width: 'var(--package-actions-width)' },
+        { key: 'actions', header: createElement('span', { className: 'visually-hidden' }, t('Actions')), className: 'package-actions', cellFlow: 'wrap', width: 'var(--package-actions-width)' },
     ];
     const rows = listing.packages.filter(record =>
         [localizedText(record, 'displayName'), record.displayName, record.id]
