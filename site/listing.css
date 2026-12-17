@@ -157,9 +157,7 @@ md-icon svg { inline-size: 24px; block-size: 24px; fill: none; stroke: currentCo
 
 @container (width < 42rem) {
     .repository-source-controls { grid-template: "source copy" auto "add add" auto / minmax(0, 1fr) auto; }
-}
-
-@container (width < 33rem) {
+    /* Reserve 15rem for the name alongside the 8rem type and 19rem actions columns. */
     .listing-desktop-list { display: block; margin-block: 0; }
     .listing-desktop-list colgroup { display: none; }
     .listing-desktop-list thead { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; }
