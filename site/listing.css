@@ -112,7 +112,6 @@ search md-outlined-text-field, md-dialog md-outlined-text-field { inline-size: 1
 .package-type > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .package-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 0.125rem; }
 .package-actions md-icon-button { flex: none; }
-.show-menu-compact { display: none; }
 
 .listing-dialog {
     --md-dialog-container-shape: var(--md-sys-shape-corner-extra-large);
@@ -173,10 +172,15 @@ md-icon svg { inline-size: 24px; block-size: 24px; fill: none; stroke: currentCo
     }
     .listing-desktop-list .package-row td { padding: 0; }
     .listing-desktop-list .package-name-cell { grid-column: 1 / -1; }
-    .row-add-vcc { display: none; }
-    .show-menu-compact { display: inline-flex; }
 }
 
 @container (width < 26rem) {
+    .listing-desktop-list .package-actions { grid-column: 1 / -1; }
+    .row-add-vcc { flex: 1 0 auto; }
     .listing-controls { grid-template: "actions" auto "search" auto / minmax(0, 1fr); }
+}
+
+@container (width < 20rem) {
+    .listing-desktop-list .package-actions > div { flex-wrap: wrap; }
+    .row-add-vcc { flex-basis: 100%; }
 }

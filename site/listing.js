@@ -5,7 +5,6 @@ const toolbar = document.querySelector('#listing-toolbar');
 const preferenceMenus = toolbar.querySelectorAll('[data-preference]');
 const details = document.querySelector('#package-details');
 const menu = document.querySelector('#package-menu');
-const menuAdd = document.querySelector('#menu-add-to-vcc');
 const downloadZip = document.querySelector('#download-package');
 const downloadUnityPackage = document.querySelector('#download-unitypackage');
 const search = document.querySelector('#package-search');
@@ -137,12 +136,8 @@ function setMenuLink(item, href) {
     item.href = href;
 }
 
-function showActions(anchor, downloadUrl, unityPackageUrl, addLabel) {
+function showActions(anchor, downloadUrl, unityPackageUrl) {
     menu.anchorElement?.setAttribute('aria-expanded', 'false');
-    const rowAdd = anchor.parentElement.querySelector('.row-add-vcc');
-    const rowAddVisible = rowAdd.getClientRects().length > 0;
-    setMenuLink(menuAdd, rowAddVisible ? '' : rowAdd.href);
-    menuAdd.ariaLabel = addLabel;
     setMenuLink(downloadZip, downloadUrl);
     setMenuLink(downloadUnityPackage, unityPackageUrl);
     menu.anchorElement = anchor;
@@ -176,10 +171,10 @@ function packageRow(record) {
                     className: 'show-details', title: t('Package information'), 'aria-label': t('Details for {name}', values),
                     'aria-haspopup': 'dialog', 'aria-controls': 'package-details', onClick: () => showDetails(record),
                 }, rowIcon('info')),
-                createElement('md-icon-button', {
-                    className: downloadUrl ? 'show-menu' : 'show-menu show-menu-compact', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
+                downloadUrl && createElement('md-icon-button', {
+                    className: 'show-menu', title: t('More actions for {name}', values), 'aria-label': t('More actions for {name}', values),
                     'aria-haspopup': 'menu', 'aria-controls': 'package-menu', 'aria-expanded': 'false',
-                    onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl, addLabel),
+                    onClick: event => showActions(event.currentTarget, downloadUrl, unityPackageUrl),
                 }, rowIcon('more'))),
         ],
     };
