@@ -5,7 +5,7 @@ on:
     push:
         paths:
             - source.json
-            - assets/**
+            - website/**
             - .github/workflows/build-listing.yml
     schedule:
         - cron: '37 3 * * *'
