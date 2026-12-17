@@ -1,5 +1,6 @@
-// Run with playwright-cli against the local three-package demo (see README).
-async page => {
+import { chromium } from 'playwright-core';
+
+async function checkLayout(page) {
     const widths = [1100, 747, 746, 463, 462, 390, 356, 330, 327, 326, 325, 324, 320, 280];
     const languages = ['en-US', 'zh-CN', 'zh-TW', 'ja-JP', 'ko-KR'];
     const key = 'vpm-listing:language';
@@ -71,4 +72,14 @@ async page => {
         }, [key, saved]);
         await page.reload();
     }
+}
+
+const browser = await chromium.launch({ channel: 'chrome' });
+try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto(process.argv[2] ?? 'http://127.0.0.1:8000/');
+    console.log(await checkLayout(page));
+} finally {
+    await browser.close();
 }
