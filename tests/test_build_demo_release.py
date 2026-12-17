@@ -61,10 +61,10 @@ class BuildDemoReleaseTests(unittest.TestCase):
         local_packages = local.pop("packages")
         remote_packages = remote.pop("packages")
         self.assertEqual(local, remote)
-        self.assertEqual([package["id"] for package in local_packages], [package["id"] for package in remote_packages])
+        self.assertEqual([package["name"] for package in local_packages], [package["name"] for package in remote_packages])
         for package in local_packages:
             self.assertEqual(package["releases"], [
-                f"{origin}releases/{package['id']}-{version}.zip" for version in versions
+                f"{origin}releases/{package['name']}-{version}.zip" for version in versions
             ])
         with self.assertRaisesRegex(ValueError, "loopback"):
             demo.write_config(local_path, versions, "https://example.org/")
@@ -76,9 +76,9 @@ class BuildDemoReleaseTests(unittest.TestCase):
         self.assertEqual(config["githubRepos"], [])
         self.assertEqual(len(config["packages"]), 3)
         for package in config["packages"]:
-            name = f"{package['id']}-{demo.VERSION}"
+            name = f"{package['name']}-{demo.VERSION}"
             manifest = json.loads((self.assets / f"{name}.package.json").read_bytes())
             self.assertEqual(package["releases"], [
-                f"https://github.com/VRCLearn/Template-VPM-Listing/releases/download/1.0.0/{package['id']}-1.0.0.zip",
+                f"https://github.com/VRCLearn/Template-VPM-Listing/releases/download/1.0.0/{package['name']}-1.0.0.zip",
             ])
             self.assertEqual(package["releases"][0], manifest["url"])

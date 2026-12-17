@@ -1,11 +1,8 @@
-"""Complete the official VPM index with listing and ZIP manifest localizations."""
+"""Validate listing and package metadata directly from source JSON."""
 
-import argparse
 from collections import Counter
 import json
-from pathlib import Path
 import re
-import tempfile
 
 
 LISTING_FIELDS = ("name", "description")
@@ -93,54 +90,3 @@ def listing_metadata(index, source, source_label="source.json"):
         index["localizations"] = localizations
     else:
         index.pop("localizations", None)
-
-
-def apply_localizations(index, source, manifest_directory, source_label="source.json"):
-    listing_metadata(index, source, source_label)
-    captured = {}
-    for path in sorted(manifest_directory.glob("*.json")):
-        manifest = read_object(path)
-        package_id, version = manifest.get("name"), manifest.get("version")
-        label = f"package.json ({package_id}@{version}, ZIP {path.stem})"
-        localizations = validate_localizations(manifest, label, PACKAGE_FIELDS)
-        captured[path.stem.lower()] = (package_id, version, localizations)
-
-    packages = require_object(index.get("packages"), "index.json.packages")
-    for package_id, package in packages.items():
-        versions = require_object(package.get("versions"), f"index.json.packages.{package_id}.versions")
-        for version, record in versions.items():
-            digest = record.get("zipSHA256")
-            if not isinstance(digest, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
-                raise ValueError(f"Invalid index ZIP digest for {package_id}@{version}")
-            digest = digest.lower()
-            if digest not in captured:
-                raise ValueError(f"Missing captured ZIP manifest for {package_id}@{version} ({digest})")
-            original_id, original_version, localizations = captured[digest]
-            if (original_id, original_version) != (package_id, version):
-                raise ValueError(f"Captured ZIP manifest mismatch for {package_id}@{version} ({digest})")
-            if localizations:
-                record["localizations"] = localizations
-            else:
-                record.pop("localizations", None)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, type=Path, help="listing source.json")
-    parser.add_argument("--index", required=True, type=Path, help="official index.json to update")
-    parser.add_argument("--manifests", required=True, type=Path, help="ZIP manifests captured by PackageBuilder")
-    args = parser.parse_args()
-    try:
-        index = read_object(args.index)
-        apply_localizations(index, read_object(args.source), args.manifests, str(args.source))
-        payload = json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n"
-        with tempfile.TemporaryDirectory(dir=args.index.parent) as temporary:
-            staged = Path(temporary) / "index.json"
-            staged.write_text(payload, encoding="utf-8", newline="\n")
-            staged.replace(args.index)
-    except (OSError, ValueError) as error:
-        parser.exit(1, f"VPM index localization failed: {error}\n")
-
-
-if __name__ == "__main__":
-    main()

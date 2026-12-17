@@ -199,7 +199,7 @@ def write_config(output, versions=(VERSION,), base_url=None):
         config["url"] = urljoin(base_url, "index.json")
     config["packages"] = [
         {
-            "id": manifest["name"],
+            "name": manifest["name"],
             "releases": [
                 urljoin(base_url, f"releases/{manifest['name']}-{version}.zip")
                 if base_url else package_url(manifest["name"], version)

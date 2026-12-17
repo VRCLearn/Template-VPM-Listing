@@ -55,7 +55,7 @@ To update the template, review the [template commits](https://github.com/VRCLear
 
 ## Custom index builders
 
-The shared workflow uses the official VPM generator by default. For an existing custom Python index builder, set `index-script` to its repository-relative path. It must accept `--output PATH`. Set `config-flag` if the script also needs the source path, for example `--config`. The optional `indent` input controls JSON indentation for custom indexes. The workflow runs on GitHub.com from the caller's default branch and needs no shared credentials.
+The shared workflow builds the VPM index in Python from public GitHub Releases and direct HTTPS ZIP links. For an existing custom Python index builder, set `index-script` to its repository-relative path. It must accept `--output PATH`. Set `config-flag` if the script also needs the source path, for example `--config`. The optional `indent` input controls JSON indentation for custom indexes. The workflow runs on GitHub.com from the caller's default branch and needs no shared credentials.
 
 ## Host a separate catalog
 
@@ -66,7 +66,22 @@ For a catalog aggregating multiple repositories or packages hosted elsewhere, yo
 3. List public GitHub package repositories in `githubRepos`. For packages hosted elsewhere, use `packages` with its package name and `releases` archive URLs. Each VPM archive must include its Unity `package.json` at the root. [VRChat listing source guide](https://vcc.docs.vrchat.com/guides/create-listing/)
 4. Under **Settings → Pages**, select **GitHub Actions** as the source. Run **Build VPM listing** from the default branch.
 
-The build uses the official VPM listing generator to produce `index.json` and bundles a Material 3 site from that index. The VPM index retains all available versions. The build generates `app.js` with the listing data and page interactions. The site displays the highest stable version, or the highest prerelease when a package has no stable version, along with its ZIP download. The main **Add to VCC/ALCOMD** action adds the full repository, and the repository URL can also be copied for manual setup.
+For example, a direct package entry in `source.json` looks like this.
+
+```json
+{
+    "packages": [
+        {
+            "name": "com.alice.mytool",
+            "releases": ["https://downloads.example.org/MyTool-1.0.0.zip"]
+        }
+    ]
+}
+```
+
+The builder uses the package name and version in each ZIP, including prerelease versions. GitHub drafts and unrelated archives without a root manifest are skipped. Each direct link must match its configured package name. The build rejects conflicting downloads for the same package version, invalid manifests and mismatched GitHub checksums. The download limit is 64 MiB per ZIP and the manifest limit is 1 MiB.
+
+The build reads the root `package.json` of each ZIP to produce `index.json` and bundles a Material 3 site from that index. The VPM index retains all available versions. The build generates `app.js` with the listing data and page interactions. The site displays the highest stable version, or the highest prerelease when a package has no stable version, along with its ZIP download. The main **Add to VCC/ALCOMD** action adds the full repository, and the repository URL can also be copied for manual setup.
 
 Each package row adds a single-package repository. The package details copy the same single-package source URL. The template automatically publishes `<package-id>/index.json` with its own repository ID and URL. The build fails with the affected package ID if it cannot be used as a directory name or conflicts with an existing site path. Each index includes all versions of its package, preserving the ZIP URLs and checksums from the full repository. The selected package version supplies its listing name, optional description, and localized text.
 
@@ -112,17 +127,15 @@ Use HTTP(S) URLs or files relative to `source.json`. Local banners support AVIF,
 
 ## Local preview
 
-Use Git, the .NET 8 SDK, Python 3.11 or later, and Node.js 24. Run the same build as GitHub Pages with the same VPM generator revision. Keep the source file beside its relative image assets.
+Use Python 3.11 or later and Node.js 24 with npm. Keep the source file beside its relative image assets.
 
 ```sh
 npm ci --ignore-scripts
-git clone https://github.com/vrchat-community/package-list-action.git dist/vpm-generator
-git -C dist/vpm-generator checkout --detach cb31c3b5d17d1070d7741c61de2ca1b219224039
-python -B tools/build_listing.py --source source.json --generator dist/vpm-generator --output dist/site
+python -B tools/build_listing.py --source source.json --output dist/site
 python -m http.server 8000 --bind 127.0.0.1 --directory dist/site
 ```
 
-Open `http://127.0.0.1:8000/`. The preview and Pages both generate the index from the configured release ZIPs, restore the localized fields, and build the site. For the template repository’s own published examples, first generate `.demo-source.json` with `python -B tools/build_demo_release.py config --output .demo-source.json --version 1.0.0`, then pass that file to `--source`.
+Open `http://127.0.0.1:8000/`. The preview and Pages both generate the index from the configured release ZIPs, validate the localized fields, and build the site. For the template repository’s own published examples, first generate `.demo-source.json` with `python -B tools/build_demo_release.py config --output .demo-source.json --version 1.0.0`, then pass that file to `--source`.
 
 ### Browser layout check
 
@@ -135,23 +148,23 @@ node tests/check-layout.js http://127.0.0.1:8000/
 
 ## Template example release
 
-The template repository's `1.0.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The official VPM generator reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
+The template repository's `1.0.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The Python builder reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
 
 The `1.0.0` demo uses the original English package names for all five interface locales and localized descriptions for Simplified Chinese, Traditional Chinese, Japanese, and Korean. The listing title and description use the values configured in `source.json`.
 
-Run **Build and publish VPM demo release** manually to preview the same ten files as a workflow artifact. To preview unpublished packages locally, use the generator checkout above. Build the attachments and start a loopback server so the official generator can read the ZIPs.
+Run **Build and publish VPM demo release** manually to preview the same ten files as a workflow artifact. For an unpublished preview, build the attachments locally. The builder reads them directly from the directory passed to `--local-release`.
 
 ```sh
 python -B tools/build_demo_release.py build --output dist/demo-public/releases
-python -m http.server 8000 --bind 127.0.0.1 --directory dist/demo-public
 ```
 
-In a second terminal, generate the source with loopback download URLs, build the site, and copy the result into the directory the server is serving.
+Generate the preview configuration, build the site, and serve the result with the ZIP files.
 
 ```sh
 python -B tools/build_demo_release.py config --output .demo-source.json --base-url http://127.0.0.1:8000/
-python -B tools/build_listing.py --source .demo-source.json --generator dist/vpm-generator --local-release dist/demo-public/releases --output dist/demo-site
+python -B tools/build_listing.py --source .demo-source.json --local-release dist/demo-public/releases --output dist/demo-site
 cp -R dist/demo-site/. dist/demo-public/
+python -m http.server 8000 --bind 127.0.0.1 --directory dist/demo-public
 ```
 
 ## Publish a VPM package from your repository

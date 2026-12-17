@@ -27,7 +27,6 @@ SEMVER = re.compile(
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 )
-PACKAGE_TYPES = {"Avatar": "avatars", "World": "worlds", "Any": "any"}
 RELEASE_PATH = re.compile(r"/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/releases/download/([^/]+)/[^/]+")
 INVALID_DIRECTORY_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f\ud800-\udfff]')
 WINDOWS_DEVICE = re.compile(r"con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]")
@@ -146,17 +145,7 @@ def semver_order(version):
     return int(match[1]), int(match[2]), int(match[3]), not prerelease, order
 
 
-def read_types(path):
-    types = {}
-    for row in path.read_text(encoding="utf-8").splitlines():
-        if not row.strip():
-            continue
-        package_id, version, package_type = row.split("\t")
-        types[(package_id, version)] = PACKAGE_TYPES[package_type]
-    return types
-
-
-def project_package(package_id, package, types):
+def project_package(package_id, package):
     versions = mapping(mapping(package).get("versions"))
     candidates = [
         (sort_key, version, manifest)
@@ -165,9 +154,7 @@ def project_package(package_id, package, types):
     ]
     if not candidates:
         return None
-    _, version, manifest = max(candidates, key=lambda release: (
-        release[0][3], release[0], (package_id, release[1]) in types,
-    ))
+    _, version, manifest = max(candidates, key=lambda release: (release[0][3], release[0]))
     author = manifest.get("author")
     dependencies = {
         name: value for name, value in mapping(manifest.get("vpmDependencies")).items()
@@ -194,14 +181,14 @@ def project_package(package_id, package, types):
         "licenseUrl": web_url(manifest.get("licensesUrl")),
         "documentationUrl": web_url(manifest.get("documentationUrl")),
         "changelogUrl": web_url(manifest.get("changelogUrl")),
-        "type": types.get((package_id, version), package_type),
+        "type": package_type,
     }
     if localizations := mapping(manifest.get("localizations")):
         result["localizations"] = localizations
     return result
 
 
-def project_index(index, config, types=None):
+def project_index(index, config):
     packages = index.get("packages")
     if not isinstance(packages, dict):
         raise ValueError("VPM index packages must be an object")
@@ -213,7 +200,6 @@ def project_index(index, config, types=None):
     publisher = text(mapping(config_author).get("name")) or text(config_author)
     publisher_url = web_url(mapping(config_author).get("url"))
     publisher_email = text(mapping(config_author).get("email")) or text(mapping(index_author).get("email"))
-    package_types = {} if types is None else types
 
     result = {
         "name": text(index.get("name")) or text(config.get("name")),
@@ -227,7 +213,7 @@ def project_index(index, config, types=None):
         "informationText": text(info.get("text")),
         "packages": [
             entry for package_id, package in packages.items()
-            if (entry := project_package(package_id, package, package_types)) is not None
+            if (entry := project_package(package_id, package)) is not None
         ],
     }
     if localizations := mapping(index.get("localizations")):
@@ -334,13 +320,13 @@ def render_page(data, html, images=None):
     )
 
 
-def build(index_path, output, config_path=None, types_path=None, *, github_releases=False, local_release=None):
+def build(index_path, output, config_path=None, *, github_releases=False, local_release=None):
     if output.exists() or output.is_symlink() or output.resolve().is_relative_to(SITE):
         raise ValueError("Choose a new output directory outside site/")
     raw_index = index_path.read_bytes()
     index = read_object(raw_index, "VPM index")
     config = read_object(config_path.read_bytes(), "Listing source") if config_path else {}
-    data = project_index(index, config, read_types(types_path) if types_path else None)
+    data = project_index(index, config)
     if github_releases:
         add_github_downloads(data["packages"], os.getenv("GITHUB_TOKEN"))
     if local_release is not None:
@@ -370,7 +356,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, required=True, help="existing VPM index.json")
     parser.add_argument("--config", type=Path, help="listing metadata (default: source.json if present)")
-    parser.add_argument("--types", type=Path, help="optional classifications from the official VPM generator")
     parser.add_argument("--output", type=Path, required=True, help="new directory for the website")
     releases = parser.add_mutually_exclusive_group()
     releases.add_argument("--github-releases", action="store_true", help="read GitHub Release attachments for ZIP downloads")
@@ -380,7 +365,7 @@ def main():
         config = args.config
         if config is None and Path("source.json").is_file():
             config = Path("source.json")
-        build(args.index, args.output, config, args.types, github_releases=args.github_releases, local_release=args.local_release)
+        build(args.index, args.output, config, github_releases=args.github_releases, local_release=args.local_release)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"VPM site build failed: {error}\n")
     print(f"Built VPM package listing in {args.output}")

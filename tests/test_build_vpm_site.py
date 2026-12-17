@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from tools.build_vpm_site import add_github_downloads, build, project_index, read_types, render_page
+from tools.build_vpm_site import add_github_downloads, build, project_index, render_page
 
 
 def read_listing_data(output):
@@ -42,7 +42,7 @@ class BuildVpmSiteTests(unittest.TestCase):
             },
         })
 
-        row, = project_index(index, {}, types={(PACKAGE, "1.10.0-alpha.2"): "worlds"})["packages"]
+        row, = project_index(index, {})["packages"]
         self.assertEqual(row, {
             "id": PACKAGE,
             "displayName": "Unity package",
@@ -72,22 +72,19 @@ class BuildVpmSiteTests(unittest.TestCase):
         row, = project_index(index, {})["packages"]
         self.assertEqual(row["version"], "0.9.0")
 
-    def test_highest_prerelease_and_its_official_type_when_there_is_no_stable_version(self):
-        index = index_for({ "1.0.0-beta.2": {}, "1.0.0-beta.10": {}, "1.0.0-beta.015": {}})
-        with TemporaryDirectory() as scratch:
-            types_path = Path(scratch) / "metadata.tsv"
-            types_path.write_text(f"\n{PACKAGE}\t1.0.0-beta.10\tWorld\n", encoding="utf-8")
-            data = project_index(index, {}, types=read_types(types_path))
-        row, = data["packages"]
-        self.assertEqual(row["version"], "1.0.0-beta.10")
-        self.assertEqual(row["type"], "worlds")
+    def test_highest_prerelease_uses_its_own_dependencies(self):
+        index = index_for({
+            "1.0.0-beta.2": {},
+            "1.0.0-beta.10": {"vpmDependencies": {"com.vrchat.worlds": "^3.0.0"}},
+            "1.0.0-beta.015": {},
+        })
+        row, = project_index(index, {})["packages"]
+        self.assertEqual((row["version"], row["type"]), ("1.0.0-beta.10", "worlds"))
 
-    def test_equal_semver_precedence_prefers_the_official_selection(self):
+    def test_equal_semver_precedence_preserves_source_order(self):
         index = index_for({"1.0.0+first": {}, "1.0.0+second": {}, "0.9.0": {}})
         row, = project_index(index, {})["packages"]
         self.assertEqual(row["version"], "1.0.0+first")
-        row, = project_index(index, {}, types={(PACKAGE, "1.0.0+second"): "worlds"})["packages"]
-        self.assertEqual((row["version"], row["type"]), ("1.0.0+second", "worlds"))
 
     def test_repository_links_encode_the_real_index_url_and_reject_unsafe_urls(self):
         index = index_for({"1.0.0": {

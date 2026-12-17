@@ -48,18 +48,6 @@ jobs:
                   ref: ${{ job.workflow_sha }}
                   path: listing-template
                   persist-credentials: false
-            - name: Check out the official VPM index generator
-              if: inputs.index-script == ''
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  repository: vrchat-community/package-list-action
-                  ref: cb31c3b5d17d1070d7741c61de2ca1b219224039
-                  path: vpm-generator
-                  persist-credentials: false
-            - uses: actions/setup-dotnet@9a946fdbd5fb07b82b2f5a4466058b876ab72bb2 # v5.3.0
-              if: inputs.index-script == ''
-              with:
-                  dotnet-version: '8.0.x'
             - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
               with:
                   python-version: '3.11'
@@ -84,15 +72,14 @@ jobs:
                       version=$(jq -er 'map(.version) | unique | select(length == 1) | .[0]' <<< "$DEMO_ASSETS")
                       python -B listing-template/tools/build_demo_release.py config --output "$config" --version "$version"
                   fi
-                  mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/VRChatCreatorCompanion/Repos"
-                  python -B listing-template/tools/build_listing.py --source "$config" --generator vpm-generator --output dist/site
+                  python -B listing-template/tools/build_listing.py --source "$config" --output dist/site
                   if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
                       jq -e --slurpfile source "$config" --argjson assets "$DEMO_ASSETS" '
                           .packages as $packages
                           | ($assets | map(.version) | unique) as $releaseVersions
-                          | ($packages | keys) == ($source[0].packages | map(.id) | sort)
+                          | ($packages | keys) == ($source[0].packages | map(.name) | sort)
                             and all($source[0].packages[]; . as $entry
-                                | $packages[$entry.id].versions as $versions
+                                | $packages[$entry.name].versions as $versions
                                 | ($versions | keys) == $releaseVersions
                                   and all($versions | to_entries[]; . as $version
                                       | ($entry.releases | index($version.value.url)) != null
