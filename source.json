@@ -32,5 +32,11 @@
         "color": "#6CB6FF",
         "variant": "vibrant"
     },
-    "githubRepos": []
+    "githubRepos": [
+        "VRCLearn/Template-VPM-Listing"
+    ],
+    "infoLink": {
+        "url": "https://github.com/VRCLearn/Template-VPM-Listing",
+        "text": "Source and documentation"
+    }
 }

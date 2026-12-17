@@ -3,83 +3,38 @@ name: Build VPM listing
 on:
     workflow_dispatch:
     push:
+        paths:
+            - source.json
+            - assets/**
+            - .github/workflows/build-listing.yml
     schedule:
         - cron: '37 3 * * *'
     release:
         types: [published, edited, unpublished, deleted]
 
-permissions:
-    contents: read
-
-concurrency:
-    group: vpm-listing-${{ github.event_name == 'release' && 'dispatch' || 'pages' }}
-    cancel-in-progress: false
+permissions: {}
 
 jobs:
-    dispatch:
+    refresh:
         if: github.event_name == 'release'
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
             actions: write
         steps:
-            - name: Refresh the listing from the default branch
+            - name: Use the default branch for release events
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
                   DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
               run: gh workflow run build-listing.yml --ref "$DEFAULT_BRANCH"
 
-    source:
-        if: >-
-            github.event_name != 'release' &&
-            github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-            (github.event_name != 'schedule' || vars.VPM_SCHEDULED_REFRESH == 'true')
-        runs-on: ubuntu-latest
-        timeout-minutes: 5
-        outputs:
-            ready: ${{ steps.check.outputs.ready }}
-            demo-assets: ${{ steps.check.outputs.demo-assets }}
-        steps:
-            - name: Check whether the listing source is ready
-              id: check
-              env:
-                  GH_TOKEN: ${{ github.token }}
-              run: |
-                  set -euo pipefail
-                  if [[ "$GITHUB_REPOSITORY" == 'VRCLearn/Template-VPM-Listing' ]]; then
-                      release="$RUNNER_TEMP/demo-release.json"
-                      release_error="$RUNNER_TEMP/demo-release-error.log"
-                      version=1.0.0
-                      if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$version" > "$release" 2> "$release_error"; then
-                          if grep -Fq '(HTTP 404)' "$release_error"; then
-                              echo 'The demo release has not been published. Keeping the current Pages site.'
-                              exit 0
-                          fi
-                          cat "$release_error" >&2
-                          exit 1
-                      fi
-                      if jq -e '.draft == true or .prerelease == true' "$release" > /dev/null; then
-                          echo 'The demo release is not public and stable. Keeping the current Pages site.'
-                          exit 0
-                      fi
-                      inventory=$(jq -ec --arg version "$version" '
-                          select(.tag_name == $version and .draft == false and .prerelease == false
-                              and (.assets | length == 10) and all(.assets[]; .state == "uploaded"))
-                          | [.assets[] | {version: $version, url: .browser_download_url, digest}]
-                      ' "$release")
-                      echo "demo-assets=$inventory" >> "$GITHUB_OUTPUT"
-                  fi
-                  echo 'ready=true' >> "$GITHUB_OUTPUT"
-
-    publish:
-        needs: source
-        if: needs.source.outputs.ready == 'true'
+    site:
+        if: github.event_name != 'release' && (github.event_name != 'schedule' || vars.VPM_SCHEDULED_REFRESH == 'true')
+        concurrency: vpm-pages
         permissions:
             contents: read
             actions: read
             pages: write
             id-token: write
-        uses: ./.github/workflows/publish-listing.yml
-        with:
-            demo-assets: ${{ needs.source.outputs.demo-assets }}
+        uses: VRCLearn/VPM-Builder-Action/.github/workflows/build-listing.yml@6c7155fa9bc9697dfc851e631ef48a72c572a832
