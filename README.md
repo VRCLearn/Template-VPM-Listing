@@ -69,6 +69,16 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist/site
 
 Open `http://127.0.0.1:8000/`. The preview and Pages both generate the index from the configured release ZIPs, restore the localized fields, and build the site. For the template repository’s own published examples, first generate `.demo-source.json` with `python -B tools/build_demo_release.py config --output .demo-source.json --version 1.0.0`, then pass that file to `--source`.
 
+### Browser layout check
+
+With the three-package demo running locally, use Playwright CLI in a separate browser session. The check covers five languages and fourteen viewport widths, including button grouping, alignment, truncation, and page scrolling. It does not activate VCC links.
+
+```sh
+playwright-cli -s=listing open http://127.0.0.1:8000/
+playwright-cli -s=listing run-code --filename=tests/check-layout.js
+playwright-cli -s=listing close
+```
+
 ## Template example release
 
 The template repository's `1.0.0` tag runs **Build and publish VPM demo release**. GitHub Actions builds and verifies three VPM ZIPs, three Unity manual import packages, three standalone manifests, and `SHA256SUMS.txt` for all nine files. Each ZIP contains its own unprefixed `package.json`, which is identical to the standalone manifest and the metadata imported by its UnityPackage. The release workflow then runs **Build VPM listing** on the default branch. The official VPM generator reads the published ZIPs and records their download URLs and SHA-256 digests in the Pages index.
