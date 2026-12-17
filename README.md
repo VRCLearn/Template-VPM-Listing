@@ -4,7 +4,40 @@ A Material 3 template for publishing a VRChat Package Manager repository. The ex
 
 [Open the example](https://vrclearn.github.io/Template-VPM-Listing/)
 
-## Create a listing
+## Host a listing in your package repository
+
+Keep the Unity package, its release workflow and its VPM site in the same GitHub repository. The site reads published ZIPs and does not create package releases.
+
+1. Create `.github/vpm/source.json`. Replace the example values below, including the public Pages URL. The repository ID identifies the listing. Each ZIP must contain its own Unity `package.json` at the root.
+2. Copy [the listing caller](examples/build-listing.yml) to `.github/workflows/build-listing.yml`. Replace `REVIEWED_TEMPLATE_SHA` with the full 40-character commit SHA of this template that you reviewed. That one pin selects both the workflow and the site code.
+3. Under **Settings → Pages**, select **GitHub Actions**. Once your first public package release is available, run **Build VPM listing** on the default branch. The example also refreshes on configuration changes and public release events. If your release workflow uses `GITHUB_TOKEN`, dispatch the listing workflow explicitly after publishing, as shown in the package release section below.
+
+```json
+{
+    "name": "Example Tools",
+    "id": "org.example.tools.listing",
+    "author": { "name": "Example" },
+    "url": "https://example.github.io/tools/index.json",
+    "githubRepos": ["example/tools"]
+}
+```
+
+The shared workflow uses the official VPM generator by default. For an existing custom Python index builder, set `index-script` to its repository-relative path. It must accept `--output PATH`. Set `config-flag` if the script also needs the source path, for example `--config`. The optional `indent` input controls JSON indentation for custom indexes. The workflow runs on GitHub.com from the caller's default branch and needs no shared credentials.
+
+### Review and apply template updates
+
+Use [the standalone update tool](tools/update_listing.py) with Python 3.11+ and Git. Pass one or more local package checkouts. With no path it checks the current directory. The default command prints comparison links without modifying files. Review the changes, then use the same full SHA for all selected callers.
+
+```sh
+python tools/update_listing.py ../tools ../another-package
+python tools/update_listing.py ../tools ../another-package --revision FULL_REVIEWED_SHA --apply
+```
+
+The tool updates only the pinned `publish-listing.yml` reference. It does not stage, commit, push, or change package releases. A standalone copy of the template using a local workflow manages its own source files instead.
+
+## Host a separate catalog
+
+For a catalog aggregating multiple repositories or packages hosted elsewhere, you can also use the same caller in a dedicated repository. To maintain a full copy of the site and workflow sources, follow these steps.
 
 1. Select **Use this template** to create your repository.
 2. Edit `source.json`. Set the repository's `name`, `id`, `author`, description, and public HTTPS `url` for `index.json`. Set `infoLink.url` and `infoLink.text` for an optional toolbar link. GitHub addresses use the GitHub icon. Other addresses use the Material website icon. The text becomes the tooltip and accessible name. Use `Source and documentation` for a translated label. The listing uses the public index directory for its Open Graph URL and its light banner for the preview image. Package details link to `documentationUrl` and `changelogUrl` when provided.
@@ -71,12 +104,11 @@ Open `http://127.0.0.1:8000/`. The preview and Pages both generate the index fro
 
 ### Browser layout check
 
-With the three-package demo running locally, use Playwright CLI in a separate browser session. The check covers five languages and fourteen viewport widths, including button grouping, alignment, truncation, and page scrolling. It does not activate VCC links.
+The template checks the built three-package demo in Chrome before uploading the Pages artifact. It covers five languages and fourteen viewport widths, including button grouping, alignment, truncation, and page scrolling. The test dependency is isolated from the website build. To repeat the check with Google Chrome installed and the demo running locally:
 
 ```sh
-playwright-cli -s=listing open http://127.0.0.1:8000/
-playwright-cli -s=listing run-code --filename=tests/check-layout.js
-playwright-cli -s=listing close
+npm ci --prefix tests --ignore-scripts
+node tests/check-layout.js http://127.0.0.1:8000/
 ```
 
 ## Template example release
@@ -107,7 +139,7 @@ Copy [the caller workflow](examples/release-package.yml) into your package repos
 1. Include a root `CHANGELOG.md` in the package ZIP. Add one nonempty `## [X.Y.Z] - YYYY-MM-DD` entry for the release. The workflow publishes that section as the release body. Set the stable version in the Unity `package.json`. The build produces a VPM ZIP, a UnityPackage, a standalone `package.json`, and `SHA256SUMS.txt` covering all three files. The standalone manifest must be byte-identical to the ZIP's root manifest and carry the expected GitHub Release download URL.
 2. Run **Build and publish a VPM package** manually with the version to build and verify an Actions artifact.
 3. Push a matching bare version tag, such as `1.0.0`, to create the GitHub Release after verification.
-4. Add the package repository to the listing's `source.json`. Set `refresh-listing: true` in the caller when that same repository hosts the listing and already has `build-listing.yml` on its default branch. Separate listing repositories can use daily refresh.
+4. Add the package repository to the listing's `githubRepos` array. Set `refresh-listing: true` in the caller when that same repository hosts the listing and already has `build-listing.yml` on its default branch. Separate listing repositories can use daily refresh.
 
 ## Licensing
 
