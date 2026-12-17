@@ -193,7 +193,7 @@ function renderDirectory() {
         [localizedText(record, 'displayName'), record.displayName, record.id]
             .some(value => value.toLowerCase().includes(query)));
     directory.render(createElement(DesktopList, {
-        label: t('Packages'), className: 'listing-desktop-list', sizing: 'fixed', columns,
+        label: t('Packages'), className: 'listing-desktop-list', sizing: 'fixed', scrollMode: 'page', columns,
         emptyMessage: createElement('span', { role: 'status' }, t('No matching packages.')),
         rows: rows.map(packageRow),
     }));

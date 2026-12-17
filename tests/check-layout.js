@@ -29,6 +29,8 @@ async page => {
                     const sizes = [add.width, copy.width];
                     const viewport = document.querySelector('.desktop-list-viewport');
                     check(viewport.scrollHeight <= viewport.clientHeight, 'nested list scrolling');
+                    check(!viewport.classList.contains('alcomd-scroll-area') && !viewport.querySelector('.os-scrollbar'),
+                        'page list initialized an internal scrollbar');
                     const description = document.querySelector('.package-description');
                     description.textContent = 'Long description '.repeat(50);
                     check(description.clientHeight === parseFloat(getComputedStyle(description).lineHeight) &&

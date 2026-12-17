@@ -30,11 +30,6 @@ export interface DesktopListRow {
     cells: ReactNode[];
 }
 
-interface DesktopListRowGroup {
-    label?: string;
-    rows: readonly DesktopListRow[];
-}
-
 export function DesktopList({
     className,
     columns,
@@ -42,7 +37,7 @@ export function DesktopList({
     label,
     minWidth,
     rows,
-    rowGroups,
+    scrollMode = "internal",
     sizing = "content"
 }: {
     className?: string;
@@ -50,14 +45,14 @@ export function DesktopList({
     emptyMessage?: ReactNode;
     label: string;
     minWidth?: number;
+    rows: readonly DesktopListRow[];
+    /** Page mode lets the surrounding layout own scrolling and sticky positioning. */
+    scrollMode?: "internal" | "page";
     sizing?: "content" | "fixed";
-} & ({ rows: readonly DesktopListRow[]; rowGroups?: never } | { rows?: never; rowGroups: readonly DesktopListRowGroup[] })) {
+}) {
     if (columns.length === 0) throw new Error("DesktopList requires at least one column");
-    const groups: readonly DesktopListRowGroup[] = rowGroups ?? [{ rows: rows ?? [] }];
-    for (const group of groups) {
-        for (const row of group.rows) {
-            if (row.cells.length !== columns.length) throw new Error(`DesktopList row ${row.key} does not match its column count`);
-        }
+    for (const row of rows) {
+        if (row.cells.length !== columns.length) throw new Error(`DesktopList row ${row.key} does not match its column count`);
     }
     const style = minWidth === undefined ? undefined : { "--desktop-list-min-width": `${minWidth}px` } as CSSProperties;
     const headerRef = useCallback((header: HTMLTableSectionElement | null) => {
@@ -73,8 +68,9 @@ export function DesktopList({
             viewport.style.removeProperty("--desktop-list-header-height");
         };
     }, []);
+    const Viewport = scrollMode === "page" ? "div" : ScrollArea;
     return (
-        <ScrollArea className="desktop-list-viewport">
+        <Viewport className="desktop-list-viewport" data-scroll-mode={scrollMode}>
             <div className="desktop-list-content">
                 <table
                     aria-label={label}
@@ -83,18 +79,17 @@ export function DesktopList({
                     style={style}
                 >
                     <colgroup>{columns.map((column) => <col key={column.key} style={column.width === undefined ? undefined : { width: column.width }} />)}</colgroup>
-                    <thead ref={headerRef}><tr>{columns.map((column) => <DesktopListHeader column={column} key={column.key} />)}</tr></thead>
-                    {groups.map((group) => <tbody key={group.label ?? "body"}>
-                        {group.label === undefined ? null : <tr className="desktop-list-group-header"><th scope="rowgroup" colSpan={columns.length}>{group.label}</th></tr>}
-                        {group.rows.map((row) => <tr className={row.className} key={row.key} data-row-key={row.key}>{row.cells.map((cell, index) => {
+                    <thead ref={scrollMode === "internal" ? headerRef : undefined}><tr>{columns.map((column) => <DesktopListHeader column={column} key={column.key} />)}</tr></thead>
+                    <tbody>
+                        {rows.map((row) => <tr className={row.className} key={row.key} data-row-key={row.key}>{row.cells.map((cell, index) => {
                             const column = columns[index];
                             return <td className={column?.className} data-cell-flow={column?.cellFlow ?? "truncate"} key={column?.key}>{cell}</td>;
                         })}</tr>)}
-                        {group.rows.length === 0 && emptyMessage !== undefined ? <tr><td className="desktop-list-empty" colSpan={columns.length}>{emptyMessage}</td></tr> : null}
-                    </tbody>)}
+                        {rows.length === 0 && emptyMessage !== undefined ? <tr><td className="desktop-list-empty" colSpan={columns.length}>{emptyMessage}</td></tr> : null}
+                    </tbody>
                 </table>
             </div>
-        </ScrollArea>
+        </Viewport>
     );
 }
 

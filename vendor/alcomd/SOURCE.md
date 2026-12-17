@@ -1,10 +1,14 @@
 # ALCOMD DesktopList source
 
-The template uses the ALCOMD desktop application's `DesktopList` sources, except for the stylesheet noted below, from [ALCOMD commit `e80b11ca0dacb7aaecfd4e6c16454964df1f18ee`](https://github.com/ALCOMD/ALCOMD/tree/e80b11ca0dacb7aaecfd4e6c16454964df1f18ee).
+The following shared files come from [ALCOMD commit `e80b11ca0dacb7aaecfd4e6c16454964df1f18ee`](https://github.com/ALCOMD/ALCOMD/tree/e80b11ca0dacb7aaecfd4e6c16454964df1f18ee).
 
-- `DesktopList.tsx`, `ScrollArea.tsx`, and `LoadingState.tsx` are the unmodified files under `apps/alcomd-gui/src/`.
+- `ScrollArea.tsx` and `LoadingState.tsx` are the unmodified files under `apps/alcomd-gui/src/`.
 - `scrollbars.ts` and `scrollbars.css` are the unmodified files under `packages/alcomd-ui/src/`.
-- `upstream-list.css` is the unmodified section of `apps/alcomd-gui/src/styles.css` from [ALCOMD commit `be52627f8943c82fa711fdc28304544bcbfa0a2d`](https://github.com/ALCOMD/ALCOMD/commit/be52627f8943c82fa711fdc28304544bcbfa0a2d) beginning with `.desktop-list-viewport {` and ending after `.desktop-list tbody tr:hover`. The last rules outside that section target individual application pages.
+
+The listing uses `scrollMode="page"` to leave scrolling to the document.
+
+- `DesktopList.tsx` matches `apps/alcomd-gui/src/DesktopList.tsx` from [ALCOMD commit `e1ce81e3b72659e6450f40f77f74e1e49091dda4`](https://github.com/ALCOMD/ALCOMD/commit/e1ce81e3b72659e6450f40f77f74e1e49091dda4).
+- `upstream-list.css` combines the page-mode rule from that commit with the transparent viewport section of `apps/alcomd-gui/src/styles.css` from [ALCOMD commit `be52627f8943c82fa711fdc28304544bcbfa0a2d`](https://github.com/ALCOMD/ALCOMD/commit/be52627f8943c82fa711fdc28304544bcbfa0a2d) beginning with `.desktop-list-viewport {` and ending after `.desktop-list tbody tr:hover`. The last rules outside that section target individual application pages.
 - `host.css` provides the list's theme variables from `packages/alcomd-ui/src/theme.css` and `apps/alcomd-gui/src/styles.css`. The template supplies its own English translation and small host bindings for the Material buttons, icons, and progress indicator.
 
 React, React DOM, and OverlayScrollbars use the same locked MIT-licensed versions as the desktop app. They are bundled at build time. Core and Tauri are outside the component's dependency graph. `OverlayScrollbars-2.17.0.LICENSE` is the [license at its upstream release tag](https://github.com/KingSora/OverlayScrollbars/blob/v2.17.0/LICENSE), which the npm tarball omits.
