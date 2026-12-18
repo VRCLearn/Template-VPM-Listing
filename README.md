@@ -2,7 +2,7 @@
 
 [Package catalog](https://vrclearn.github.io/Template-VPM-Listing/) · [VPM index](https://vrclearn.github.io/Template-VPM-Listing/index.json) · [Releases](https://github.com/VRCLearn/Template-VPM-Listing/releases)
 
-This catalog offers three metadata-only packages for exploring VRChat Creator Companion and ALCOMD. The website provides both the full repository and individual package listings.
+The three metadata-only packages in this catalog come from [release 1.0.0 of this repository](https://github.com/VRCLearn/Template-VPM-Listing/releases/tag/1.0.0). Use them to explore VRChat Creator Companion and ALCOMD. The website provides both the full repository and individual package listings.
 
 | Package | Project type | SDK dependency |
 | --- | --- | --- |
