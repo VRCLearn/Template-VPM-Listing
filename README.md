@@ -10,7 +10,7 @@ This catalog lists three SDKs from the [official VRChat package index](https://p
 | Avatars | `com.vrchat.avatars` |
 | Worlds | `com.vrchat.worlds` |
 
-[Catalog configuration](source.json) · [Listing guide](https://github.com/VRCLearn/VPM-Builder-Action/blob/main/docs/listing.md)
+[Catalog configuration](source.json) · [Listing guide](https://github.com/VRCLearn/VPM-Template-Docs/blob/main/en-US/listing.md) · [Other languages](https://github.com/VRCLearn/VPM-Template-Docs)
 
 ## License
 
