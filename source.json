@@ -6,23 +6,23 @@
         "name": "VRCLearn",
         "url": "https://github.com/VRCLearn"
     },
-    "description": "Example listing of VRCLearn VPM packages.",
+    "description": "Base, Avatars and Worlds SDKs from the official VRChat package index.",
     "localizations": {
         "zh-CN": {
             "name": "VRCLearn VPM 软件包目录示例",
-            "description": "这是一个 VRCLearn VPM 软件包发布目录示例。"
+            "description": "从 VRChat 官方索引收录 Base、Avatars 和 Worlds 三个 SDK。"
         },
         "ja-JP": {
             "name": "VRCLearn VPM パッケージカタログのサンプル",
-            "description": "VRCLearn の VPM パッケージを掲載する配布カタログのサンプルです。"
+            "description": "VRChat 公式インデックスの Base、Avatars、Worlds の各 SDK を掲載しています。"
         },
         "zh-TW": {
             "name": "VRCLearn VPM 套件目錄範例",
-            "description": "這是 VRCLearn 的 VPM 套件發布目錄範例。"
+            "description": "從 VRChat 官方索引收錄 Base、Avatars 和 Worlds 三個 SDK。"
         },
         "ko-KR": {
             "name": "VRCLearn VPM 패키지 목록 예시",
-            "description": "VRCLearn의 VPM 패키지 배포 목록 예시입니다."
+            "description": "VRChat 공식 인덱스에서 Base, Avatars, Worlds SDK를 가져옵니다."
         }
     },
     "bannerUrl": "website/banner.png",
@@ -32,8 +32,15 @@
         "color": "#6CB6FF",
         "variant": "vibrant"
     },
-    "githubRepos": [
-        "VRCLearn/Template-VPM-Listing"
+    "vpmRepos": [
+        {
+            "url": "https://packages.vrchat.com/official",
+            "packages": [
+                "com.vrchat.base",
+                "com.vrchat.avatars",
+                "com.vrchat.worlds"
+            ]
+        }
     ],
     "infoLink": {
         "url": "https://github.com/VRCLearn/Template-VPM-Listing",

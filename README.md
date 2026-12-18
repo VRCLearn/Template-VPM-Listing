@@ -1,14 +1,14 @@
 # VRCLearn VPM Package Catalog Example
 
-[Package catalog](https://vrclearn.github.io/Template-VPM-Listing/) · [VPM index](https://vrclearn.github.io/Template-VPM-Listing/index.json) · [Releases](https://github.com/VRCLearn/Template-VPM-Listing/releases)
+[Package catalog](https://vrclearn.github.io/Template-VPM-Listing/) · [VPM index](https://vrclearn.github.io/Template-VPM-Listing/index.json)
 
-The three metadata-only packages in this catalog come from [release 1.0.0 of this repository](https://github.com/VRCLearn/Template-VPM-Listing/releases/tag/1.0.0). Use them to explore VRChat Creator Companion and ALCOMD. The website provides both the full repository and individual package listings.
+This catalog lists three SDKs from the [official VRChat package index](https://packages.vrchat.com/official). Each build imports all published versions of the selected packages. Downloads go directly to VRChat’s original releases.
 
-| Package | Project type | SDK dependency |
-| --- | --- | --- |
-| VRCLearn Avatar Example | VRChat avatars | `com.vrchat.avatars` |
-| VRCLearn World Example | VRChat worlds | `com.vrchat.worlds` |
-| VRCLearn General Example | Unity projects | None |
+| SDK | Package ID |
+| --- | --- |
+| Base | `com.vrchat.base` |
+| Avatars | `com.vrchat.avatars` |
+| Worlds | `com.vrchat.worlds` |
 
 [Catalog configuration](source.json) · [Listing guide](https://github.com/VRCLearn/VPM-Builder-Action/blob/main/docs/listing.md)
 
